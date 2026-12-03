@@ -80,6 +80,8 @@ def test_run_exports_all_views(completed_run):
         assert b"DEMO-DUAL" in bundle.read("sequences/by_ion/Zn2plus/tier1.fasta")
         assert b"DEMO-NONE" in bundle.read("sequences/no_call_in_assessed_scope.fasta")
         assert b"../figures/ions.svg" in bundle.read("report/index.html")
+        annotations_header = bundle.read("tables/functional_annotation.tsv").splitlines()[0].decode().split("\t")
+        assert {"ec_numbers", "interpro_ids", "pfam_ids", "pdb_ids", "subcellular_locations"} <= set(annotations_header)
         for stem in ("ions", "functions"):
             assert {f"figures/{stem}.{extension}" for extension in ("svg", "pdf", "png", "tsv")} <= set(bundle.namelist())
     assert verify_bundle(archive)["status"] == "complete"

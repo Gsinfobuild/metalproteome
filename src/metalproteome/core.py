@@ -73,6 +73,11 @@ class Annotation:
     go_terms: str
     kegg_orthologs: str
     source: str
+    ec_numbers: str = ""
+    interpro_ids: str = ""
+    pfam_ids: str = ""
+    pdb_ids: str = ""
+    subcellular_locations: str = ""
 
 
 @dataclass

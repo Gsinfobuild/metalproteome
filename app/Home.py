@@ -161,6 +161,7 @@ with sites:
         st.info("No site records match this filter.")
 with annotations_tab:
     if result["functions"]:
+        st.caption("Matched reference records include UniProtKB cross-references and available localization annotations.")
         st.dataframe(result["functions"], hide_index=True)
     else:
         st.info("This run contains no functional annotations.")

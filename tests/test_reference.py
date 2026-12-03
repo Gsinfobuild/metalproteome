@@ -128,3 +128,44 @@ def test_reference_lookup_analyzes_the_uploaded_fasta(tmp_path, monkeypatch):
     assert list(analysis.proteins) == ["LOCAL_ID"]
     assert [(site.ion, site.tier) for site in analysis.sites] == [("Zn2+", 2)]
     assert archive.is_file()
+
+
+def test_functional_references_add_candidates_and_annotation_columns():
+    proteins = read_fasta(StringIO(">REF\nMADCGH\n"))
+    entry = {
+        "primaryAccession": "REF", "entryType": REVIEWED, "sequence": {"value": "MADCGH"},
+        "proteinDescription": {"recommendedName": {"fullName": {"value": "Synthetic annotated protein"},
+                                                   "ecNumbers": [{"value": "1.1.1.1"}]}},
+        "features": [feature(3, "Mg(2+)", 18420, "ECO:0000269")],
+        "comments": [{"commentType": "SUBCELLULAR LOCATION", "subcellularLocations": [
+            {"location": {"value": "Chloroplast"}},
+        ]}],
+        "uniProtKBCrossReferences": [
+            {"database": "GO", "id": "GO:0005509", "properties": [
+                {"key": "GoTerm", "value": "F:calcium ion binding"}, {"key": "GoEvidenceType", "value": "IEA:InterPro"},
+            ]},
+            {"database": "GO", "id": "GO:0016151", "properties": [
+                {"key": "GoTerm", "value": "F:nickel cation binding"}, {"key": "GoEvidenceType", "value": "IDA:Test"},
+                {"key": "Qualifier", "value": "NOT"},
+            ]},
+            {"database": "GO", "id": "GO:0046872", "properties": [
+                {"key": "GoTerm", "value": "F:metal ion binding"}, {"key": "GoEvidenceType", "value": "IDA:Test"},
+            ]},
+            {"database": "InterPro", "id": "IPR002048"}, {"database": "Pfam", "id": "PF00036"},
+            {"database": "PDB", "id": "0XYZ"}, {"database": "InterPro", "id": "IPR001344"},
+        ],
+    }
+    snapshot = ReferenceSnapshot(organism_for("UP000006548"), Path("unused.fasta"), "fixture", "", "", [entry])
+    sites, annotations, count = reference_evidence(snapshot, proteins)
+    assert count == 1
+    magnesium, calcium = sites
+    assert (magnesium.ion, magnesium.tier) == ("Mg2+", 1)
+    assert (calcium.ion, calcium.possible_ions, calcium.tier) == ("", ("Ca2+",), 3)
+    assert not calcium.residues and calcium.evidence_scope == "protein"
+    assert "GO:0005509" in calcium.source and "IPR002048" in calcium.source
+    annotation = annotations[0]
+    assert annotation.ec_numbers == "1.1.1.1"
+    assert annotation.interpro_ids == "IPR001344;IPR002048"
+    assert annotation.pfam_ids == "PF00036"
+    assert annotation.pdb_ids == "0XYZ"
+    assert annotation.subcellular_locations == "Chloroplast"

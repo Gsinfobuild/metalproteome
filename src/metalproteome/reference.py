@@ -14,6 +14,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from .core import IONS, Annotation, Protein, Site, read_fasta
+from .functional import ION_BINDING_GO, functional_annotation, functional_candidates
 
 
 API = "https://rest.uniprot.org/uniprotkb"
@@ -95,8 +96,10 @@ def fetch_snapshot(organism: Organism, folder: Path) -> ReferenceSnapshot:
     if not release:
         raise ValueError("UniProt did not return a release identifier for the proteome.")
 
-    url = endpoint("search", query=f"({query}) AND (ft_binding:* OR cc_cofactor:*)", size=500, format="json",
-                   fields="accession,sequence,protein_name,ft_binding,cc_cofactor,go_id")
+    go_terms = " OR ".join(f"go:{term.removeprefix('GO:')}" for term in ION_BINDING_GO)
+    url = endpoint("search", query=f"({query}) AND (ft_binding:* OR cc_cofactor:* OR ft_zn_fing:* OR {go_terms})",
+                   size=500, format="json", fields="accession,sequence,protein_name,ft_binding,cc_cofactor,"
+                   "ft_zn_fing,go_id,ec,cc_subcellular_location,xref_interpro,xref_pfam,xref_pdb")
     entries = []
     seen = set()
     digest = sha256()
@@ -269,16 +272,12 @@ def reference_evidence(snapshot: ReferenceSnapshot, proteins: dict[str, Protein]
         matched += 1
         evidence = feature_sites(entry, protein)
         evidence.extend(cofactor_sites(entry, protein, evidence))
+        evidence.extend(functional_candidates(entry, protein, evidence))
         if not evidence:
             continue
         if sequence_only:
             evidence = [replace(site, tier=max(site.tier, 2), source=site.source + "; exact sequence match to another accession")
                         for site in evidence]
         sites.extend(evidence)
-        accession = entry["primaryAccession"]
-        names = entry.get("proteinDescription", {})
-        function = names.get("recommendedName", {}).get("fullName", {}).get("value", "")
-        xrefs = entry.get("uniProtKBCrossReferences", ())
-        go = ";".join(sorted({item["id"] for item in xrefs if item.get("database") == "GO"}))
-        annotations.append(Annotation(protein.protein_id, function, go, "", f"UniProtKB:{accession}"))
+        annotations.append(functional_annotation(entry, protein))
     return sites, annotations, matched

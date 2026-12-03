@@ -17,7 +17,8 @@ from .core import Analysis, IONS, NO_ION_COVERAGE, PROFILES, has_ion_coverage
 
 SITE_FIELDS = ("protein_id", "site_id", "ion", "possible_ions", "tier", "residues", "binding_mode", "source",
                "origin", "ligand", "evidence_scope")
-ANNOTATION_FIELDS = ("protein_id", "function", "go_terms", "kegg_orthologs", "source")
+ANNOTATION_FIELDS = ("protein_id", "function", "go_terms", "kegg_orthologs", "source", "ec_numbers",
+                     "interpro_ids", "pfam_ids", "pdb_ids", "subcellular_locations")
 COVERAGE_FIELDS = ("ion", "motif_screened", "proteins_with_imported_evidence", "reference_evidence_proteins",
                    "assigned_proteins", "candidate_proteins")
 CALL_FIELDS = ("protein_id", "ion", "best_tier", "site_ids")
@@ -168,8 +169,9 @@ def html_table(fields: tuple, rows: list[dict], table_id: str) -> str:
 def write_report(path: Path, analysis: Analysis, sites: list[dict], assigned_count: int):
     assessed = any(map(has_ion_coverage, analysis.coverage))
     assignment_summary = f"{assigned_count:,} with an assigned ion" if assessed else "Ion binding unassessed"
-    coverage_summary = ("Reviewed UniProtKB records can support assignments. Automated annotations are candidates. "
-                        "Protein-level cofactor records carry no residue positions.") if assessed else NO_ION_COVERAGE
+    coverage_summary = ("Reviewed UniProtKB binding-site and cofactor evidence can support assignments. "
+                        "Automated, GO and domain annotations add exploratory candidates. "
+                        "Protein-level evidence carries no residue positions.") if assessed else NO_ION_COVERAGE
     path.write_text(f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MetalProteome results</title>
@@ -257,7 +259,7 @@ def write_results(directory: Path, analysis: Analysis):
             ("source", "Evidence citation or name of the exploratory screen"),
             ("origin", "Analyst evidence import, built-in motif screen, or UniProtKB lookup"),
             ("ligand", "Recorded chemical ligand or cofactor label when available"),
-            ("evidence_scope", "Site or protein-level cofactor evidence without a defined binding site"),
+            ("evidence_scope", "Localized site or protein-level evidence without a defined binding site"),
             ("motif_screened", "Input proteins screened by an available motif method for the ion"),
             ("proteins_with_imported_evidence", "Unique proteins named by imported records for the ion"),
             ("reference_evidence_proteins", "Unique proteins with matching reviewed or automated UniProtKB evidence for the ion"),
@@ -266,6 +268,11 @@ def write_results(directory: Path, analysis: Analysis):
             ("function", "Imported functional description or exploratory motif label"),
             ("go_terms", "Imported semicolon-separated Gene Ontology terms"),
             ("kegg_orthologs", "Imported semicolon-separated KEGG Orthology identifiers"),
+            ("ec_numbers", "Semicolon-separated enzyme classifications reported by UniProtKB"),
+            ("interpro_ids", "Semicolon-separated InterPro family, domain or site identifiers"),
+            ("pfam_ids", "Semicolon-separated Pfam family identifiers"),
+            ("pdb_ids", "Semicolon-separated PDB cross-references reported by UniProtKB"),
+            ("subcellular_locations", "Semicolon-separated locations annotated on the matched UniProtKB entry"),
             ("ions", "Semicolon-separated combination of assigned ions"),
             ("proteins", "Count of unique proteins in the row's category"),
             ("residue", "One-letter amino acid code"),
