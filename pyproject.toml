@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "metalproteome"
+version = "0.1.0"
+description = "Evidence-aware metal-binding site reporting for plant and laboratory-reference proteomes"
+requires-python = ">=3.11"
+dependencies = ["matplotlib>=3.8,<4", "openpyxl>=3.1,<4"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+web = ["streamlit>=1.40,<2"]
+
+[project.scripts]
+metalproteome = "metalproteome.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

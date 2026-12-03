@@ -1,0 +1,4 @@
+protein_id	sequence_sha256	site_id	ion	possible_ions	tier	residues	binding_mode	source
+DEMO-DUAL	500189f42dd84b94a3b1c8e9341a3ca0db8a1a18cf5449f880891bd9cd218f0c	DEMO-1	Zn2+		1	C3;H7	direct	Synthetic demonstration record
+DEMO-DUAL	500189f42dd84b94a3b1c8e9341a3ca0db8a1a18cf5449f880891bd9cd218f0c	DEMO-2	Mg2+		2	E10;D13	nucleotide_associated	Synthetic demonstration record
+DEMO-DUAL	500189f42dd84b94a3b1c8e9341a3ca0db8a1a18cf5449f880891bd9cd218f0c	DEMO-3		Ca2+;Sr2+	3	D4;E6	direct	Synthetic demonstration record
