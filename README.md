@@ -17,6 +17,8 @@ python -m venv .venv
 
 Open **Open example run** in the app to explore synthetic sequences and evidence. Choose **UniProt reference** and a species to retrieve the public FASTA and reviewed binding features. To analyze your own proteome, choose **Upload FASTA** and a profile. Both routes accept local evidence and annotation TSVs. The app keeps uploads and results on the local machine.
 
+Open **Mycobacterial taxonomy** in the sidebar to look up the listed species and strains in NCBI Taxonomy.
+
 ## CLI example
 
 ```powershell

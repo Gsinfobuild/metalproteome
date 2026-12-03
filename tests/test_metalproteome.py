@@ -105,6 +105,13 @@ def test_streamlit_example_run():
     testing = pytest.importorskip("streamlit.testing.v1")
     app = testing.AppTest.from_file(str(ROOT / "app" / "Home.py"), default_timeout=30).run()
     assert not app.exception
+    taxonomy = next(item.value for item in app.markdown if "Mycobacterium tuberculosis" in item.value)
+    assert taxonomy.count("www.ncbi.nlm.nih.gov/Taxonomy/") == 11
+    assert "Mycobacterium marinum" in taxonomy
+    assert "Mycobacterium smegmatis (ATCC 700084 / mc(2)155)" in taxonomy
+    assert "Mycobacterium avium subsp. hominissuis (MAC109)" in taxonomy
+    assert "Mycobacterium tuberculosis H37Rv" in taxonomy
+    assert "Mycobacterium leprae (strain TN)" in taxonomy
     next(button for button in app.button if button.label == "Open example run").click().run()
     assert not app.exception
     assert not app.error

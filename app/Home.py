@@ -13,6 +13,19 @@ from metalproteome.report import site_rows
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+MYCOBACTERIAL_TAXONOMY = (
+    ("Mycobacterium tuberculosis", 1773),
+    ("Mycobacterium leprae", 1769),
+    ("Mycobacterium ulcerans", 1809),
+    ("Mycobacterium avium", 1764),
+    ("Mycobacterium kansasii", 1768),
+    ("Mycobacterium abscessus", 36809),
+    ("Mycobacterium marinum", 1781),
+    ("Mycobacterium smegmatis (ATCC 700084 / mc(2)155)", 246196),
+    ("Mycobacterium avium subsp. hominissuis (MAC109)", 439334),
+    ("Mycobacterium tuberculosis H37Rv", 83332),
+    ("Mycobacterium leprae (strain TN)", 272631),
+)
 
 st.set_page_config(page_title="MetalProteome", page_icon="⚛", layout="wide")
 st.title("MetalProteome")
@@ -40,6 +53,12 @@ with st.sidebar:
     submit = st.button("Run analysis", type="primary", disabled=fasta is None and reference is None)
     demo = st.button("Open example run")
     st.caption("Plant motif screens flag zinc, calcium, and iron–sulfur candidates. Reference runs also read reviewed UniProtKB evidence.")
+    with st.expander("Mycobacterial taxonomy"):
+        st.caption("Species and strain records from NCBI Taxonomy. MAC109 links to its subspecies record.")
+        st.markdown("\n".join(
+            f"- [*{name}*](https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id={taxon_id}&mode=info)"
+            for name, taxon_id in MYCOBACTERIAL_TAXONOMY
+        ))
 
 if submit or demo:
     st.session_state.pop("results", None)
