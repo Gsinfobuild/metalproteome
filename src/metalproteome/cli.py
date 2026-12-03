@@ -21,6 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     analysis.add_argument("--out", type=Path, required=True, help="New run directory")
     analysis.add_argument("--profile", choices=(*UPLOAD_PROFILES, "smegmatis"),
                           help="Profile for a local FASTA (default: plant)")
+    analysis.add_argument("--match-reference", help="Match the uploaded FASTA against a supported UniProt proteome")
     analysis.add_argument("--evidence", type=Path, help="Optional site evidence TSV")
     analysis.add_argument("--annotations", type=Path, help="Optional functional annotation TSV")
 
@@ -40,9 +41,12 @@ def main(argv: list[str] | None = None) -> int:
             from .pipeline import run, run_reference
 
             if args.reference:
-                if args.profile is not None:
-                    raise ValueError("Reference runs use the profile from the organism catalog.")
+                if args.profile is not None or args.match_reference:
+                    raise ValueError("Reference runs use the profile from the organism catalog. --match-reference requires --input.")
                 _, path = run_reference(args.reference, args.out, args.evidence, args.annotations)
+            elif args.match_reference:
+                _, path = run_reference(args.match_reference, args.out, args.evidence, args.annotations,
+                                        fasta=args.input, profile=args.profile or "plant")
             else:
                 _, path = run(args.input, args.out, args.profile or "plant", args.evidence, args.annotations)
             print(path.resolve())

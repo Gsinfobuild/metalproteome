@@ -2,7 +2,7 @@
 
 MetalProteome turns a protein FASTA or a cataloged reference proteome into an offline report and a verified results ZIP. Choose from 100 land-plant species and two mycobacterial laboratory strains, *M. smegmatis* mc²155 and *M. aurum* NCTC 10437.
 
-The plant screen flags exploratory Cys₂/His₂ zinc, paired EF-hand calcium, and plant-type iron–sulfur candidates. Reference runs also look up reviewed UniProtKB binding features and exact-match the accession and sequence before transferring positions. Specific assignments across the 18 configured ions depend on available experimental, curated, or imported evidence. Coverage varies by proteome and ion. [Zinc coordination](https://pubmed.ncbi.nlm.nih.gov/9602113/) · [EF-hand calcium sites](https://pmc.ncbi.nlm.nih.gov/articles/PMC4780646/) · [Plant-type ferredoxins](https://pmc.ncbi.nlm.nih.gov/articles/PMC4002152/)
+The plant screen flags exploratory Cys₂/His₂ zinc, paired EF-hand calcium, and plant-type iron–sulfur candidates. Reference lookup uses UniProtKB binding features and protein-level cofactor annotations. Reviewed evidence can support an assignment. Automated UniProtKB annotations appear as exploratory candidates. Specific assignments across the 18 configured ions depend on available experimental, curated, or imported evidence. Coverage varies by proteome and ion. [Zinc coordination](https://pubmed.ncbi.nlm.nih.gov/9602113/) · [EF-hand calcium sites](https://pmc.ncbi.nlm.nih.gov/articles/PMC4780646/) · [Plant-type ferredoxins](https://pmc.ncbi.nlm.nih.gov/articles/PMC4002152/)
 
 ## Install and run on Windows
 
@@ -15,7 +15,7 @@ python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m streamlit run app/Home.py --server.address 127.0.0.1
 ```
 
-Open **Open example run** in the app to explore synthetic sequences and evidence. Choose **UniProt reference** and search the **Reference organism** picker by name or proteome ID, such as `UP000000757` for *M. smegmatis* mc²155. To use your own protein FASTA, choose **Upload FASTA**, then **Plants** or **Microbes**. Plant uploads run the motif screens. For nonpathogenic microbial uploads, ion assignments come from an optional site-evidence TSV. Both upload profiles accept a functional annotation TSV. The app keeps uploads and results on the local machine.
+Open **Open example run** in the app to explore synthetic sequences and evidence. Choose **UniProt reference** and search the **Reference organism** picker by name or proteome ID, such as `UP000000757` for *M. smegmatis* mc²155. To use your own protein FASTA, choose **Upload FASTA**, then **Plants** or **Microbes**. **Reference evidence** compares an upload with a supported reference while keeping the submitted FASTA as the analysis input. For laboratory microbial lookups, every uploaded record must match the selected reference by UniProt accession and exact sequence. Other nonpathogenic microbial uploads use a supplied site-evidence TSV for ion assignments. Both upload profiles accept a functional annotation TSV. The app keeps uploads and results on the local machine.
 
 Open **Mycobacterial taxonomy** in the sidebar to look up the listed species and strains in NCBI Taxonomy.
 
@@ -27,6 +27,7 @@ Open **Mycobacterial taxonomy** in the sidebar to look up the listed species and
 & '.\.venv\Scripts\metalproteome.exe' export --run-dir results/plant-demo --out results/plant-demo-repacked.zip
 & '.\.venv\Scripts\metalproteome.exe' organisms --group plant
 & '.\.venv\Scripts\metalproteome.exe' run --reference UP000006548 --out results/arabidopsis-reference
+& '.\.venv\Scripts\metalproteome.exe' run --input my_plant.fasta --match-reference UP000006548 --out results/my-plant
 ```
 
 `run` requires a new output directory. `export` repackages a completed run and can replace its previous ZIP. Unzip the archive and open `report/index.html`. The archive contains the XLSX and TSV tables, per-ion FASTAs, unresolved and multi-metal lists, descriptive statistics, plot source tables, SVG/PDF/PNG figures, and provenance. Results from actual proteomes should be kept outside the tracked examples.
@@ -35,7 +36,7 @@ Open **Mycobacterial taxonomy** in the sidebar to look up the listed species and
 
 The [catalog](src/metalproteome/data/organisms.tsv) uses one reference proteome per land-plant species selected from UniProt release 2026_04, including model species and major crops. The two laboratory references match the strains listed by ATCC. Each run downloads the selected proteome only and records its assembly, identifiers, data release, and checksums. The catalog adapts UniProt data under CC BY 4.0. [UniProt reference proteomes](https://www.uniprot.org/help/proteome) · [UniProt license](https://www.uniprot.org/help/license) · [ATCC mc²155](https://www.atcc.org/products/700084) · [ATCC NCTC 10437](https://www.atcc.org/products/23366)
 
-Reviewed annotations retain their original ligand and ECO code. Explicit charged-ion annotations can yield a specific ion assignment. Heme and iron–sulfur annotations retain the cofactor label and unresolved iron oxidation state. Chlorophyll annotations record Mg as cofactor-associated. Annotations may have missing, inferred, or unlocalized evidence. Coverage tables count reference, imported, and motif evidence independently. [UniProtKB ligand annotation model](https://academic.oup.com/bioinformatics/article/39/1/btac793/6885442)
+Records retain their ligand and ECO codes. A unique exact sequence match with a different FASTA identifier can support plant evidence transfer at Tier 2 or 3. Protein-level cofactor records leave residue positions blank, and competing metal cofactors are candidates unless site evidence supports an assignment. Heme and iron–sulfur annotations retain unresolved iron oxidation state. Chlorophyll annotations record Mg as cofactor-associated. Coverage tables count reference, imported, and motif evidence independently. An upload with no ion evidence is marked **Unassessed** and still produces its FASTA quality report. [UniProtKB ligand annotation model](https://academic.oup.com/bioinformatics/article/39/1/btac793/6885442)
 
 ## Input formats
 

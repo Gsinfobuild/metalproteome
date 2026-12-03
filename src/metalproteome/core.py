@@ -63,6 +63,7 @@ class Site:
     source: str
     origin: str
     ligand: str = ""
+    evidence_scope: str = "site"
 
 
 @dataclass(frozen=True)
@@ -261,6 +262,15 @@ def summarize_coverage(profile: str, proteins: dict[str, Protein], sites: list[S
     return [dict(ion=ion, motif_screened=len(proteins) if profile == "plant" and ion in PLANT_MOTIF_IONS else 0,
                  proteins_with_imported_evidence=imported_counts[ion], reference_evidence_proteins=reference_counts[ion],
                  assigned_proteins=assigned_counts[ion], candidate_proteins=candidate_counts[ion]) for ion in IONS]
+
+
+def has_ion_coverage(row: dict) -> bool:
+    return any(row.get(field, 0) > 0 for field in (
+        "motif_screened", "proteins_with_imported_evidence", "reference_evidence_proteins",
+    ))
+
+
+NO_ION_COVERAGE = "No ion evidence available. The run completed FASTA quality checks, and ion binding was unassessed."
 
 
 def analyze(fasta: TextIO, profile: str, evidence: TextIO | None = None,

@@ -4,8 +4,10 @@ from pathlib import Path
 import pytest
 
 from metalproteome.core import IONS, read_fasta, summarize_coverage
+from metalproteome.pipeline import run_reference
 from metalproteome.reference import (
-    REVIEWED, ReferenceSnapshot, classify_ligand, organism_for, organisms, reference_evidence,
+    REVIEWED, UNREVIEWED, ReferenceSnapshot, classify_ligand, organism_for, organisms, reference_evidence,
+    validate_laboratory_upload,
 )
 
 
@@ -60,3 +62,69 @@ def test_exact_match_curated_sites_preserve_source_tier_and_cofactor_context():
     assert rows["Mg2+"]["reference_evidence_proteins"] == 1
     assert rows["Fe2+"]["assigned_proteins"] == 0
     assert "ECO:0000269" in magnesium.source
+
+
+def cofactor(name, chebi, code="ECO:0000269"):
+    return {"name": name, "cofactorCrossReference": {"database": "ChEBI", "id": f"CHEBI:{chebi}"},
+            "evidences": [{"evidenceCode": code, "source": "synthetic"}]}
+
+
+def test_cofactor_annotations_can_add_coverage_without_inventing_residues():
+    proteins = read_fasta(StringIO(">COFACTOR\nMDDEQK\n>ALTERNATIVES\nMKADLN\n>AUTOMATED\nMAHGLD\n"))
+    entries = [
+        {"primaryAccession": "COFACTOR", "entryType": REVIEWED, "sequence": {"value": "MDDEQK"}, "comments": [
+            {"commentType": "COFACTOR", "cofactors": [cofactor("Mn(2+)", 29035)]},
+        ]},
+        {"primaryAccession": "ALTERNATIVES", "entryType": REVIEWED, "sequence": {"value": "MKADLN"}, "comments": [
+            {"commentType": "COFACTOR", "cofactors": [cofactor("Mn(2+)", 29035), cofactor("Mg(2+)", 18420)]},
+        ]},
+        {"primaryAccession": "AUTOMATED", "entryType": UNREVIEWED, "sequence": {"value": "MAHGLD"}, "features": [
+            feature(3, "Zn(2+)", 29105, "ECO:0000256"),
+        ]},
+    ]
+    reference = ReferenceSnapshot(organism_for("UP000006548"), Path("unused.fasta"), "fixture", "", "", entries)
+    sites, _, matched = reference_evidence(reference, proteins)
+    assert matched == 3
+    observed, manganese_candidate, magnesium_candidate, automated = sites
+    assert (observed.ion, observed.tier, observed.evidence_scope, observed.residues) == ("Mn2+", 1, "protein", ())
+    assert (manganese_candidate.ion, manganese_candidate.possible_ions, manganese_candidate.tier) == ("", ("Mn2+",), 3)
+    assert (magnesium_candidate.ion, magnesium_candidate.possible_ions, magnesium_candidate.tier) == ("", ("Mg2+",), 3)
+    assert (automated.ion, automated.possible_ions, automated.tier) == ("", ("Zn2+",), 3)
+    assert automated.residues == ("H3",)
+
+
+def test_plant_upload_matches_a_unique_identical_sequence_with_a_different_identifier():
+    proteins = read_fasta(StringIO(">LOCAL\nMADCGH\n"))
+    entry = {"primaryAccession": "REFERENCE", "entryType": REVIEWED, "sequence": {"value": "MADCGH"},
+             "features": [feature(4, "Zn(2+)", 29105, "ECO:0000269")]}
+    reference = ReferenceSnapshot(organism_for("UP000006548"), Path("unused.fasta"), "fixture", "", "", [entry])
+    assert not reference_evidence(reference, proteins)[0]
+    sites, _, matched = reference_evidence(reference, proteins, match_plant_sequences=True)
+    assert matched == 1
+    assert (sites[0].protein_id, sites[0].tier, sites[0].residues) == ("LOCAL", 2, ("C4",))
+    reference.entries.append(entry | {"primaryAccession": "SECOND"})
+    assert not reference_evidence(reference, proteins, match_plant_sequences=True)[0]
+
+
+def test_microbial_upload_lookup_requires_all_inputs_to_match_vetted_reference(tmp_path):
+    fasta = tmp_path / "reference.fasta"
+    fasta.write_text(">sp|LAB|REFERENCE\nMADCGH\n", encoding="utf-8")
+    snapshot = ReferenceSnapshot(organism_for("UP000000757"), fasta, "fixture", "", "", [])
+    validate_laboratory_upload(snapshot, read_fasta(StringIO(">LAB\nMADCGH\n")))
+    with pytest.raises(ValueError, match="Only 1 of 2 uploaded proteins matched"):
+        validate_laboratory_upload(snapshot, read_fasta(StringIO(">LAB\nMADCGH\n>OTHER\nMADCGH\n")))
+
+
+def test_reference_lookup_analyzes_the_uploaded_fasta(tmp_path, monkeypatch):
+    uploaded = tmp_path / "upload.fasta"
+    uploaded.write_text(">LOCAL_ID\nMADCGH\n", encoding="utf-8")
+    canonical = tmp_path / "reference.fasta"
+    canonical.write_text(">REF\nMADCGH\n>ONLY_REFERENCE\nMLAG\n", encoding="utf-8")
+    entry = {"primaryAccession": "REF", "entryType": REVIEWED, "sequence": {"value": "MADCGH"},
+             "features": [feature(4, "Zn(2+)", 29105, "ECO:0000269")]}
+    snapshot = ReferenceSnapshot(organism_for("UP000006548"), canonical, "fixture", "", "", [entry])
+    monkeypatch.setattr("metalproteome.pipeline.fetch_snapshot", lambda organism, folder: snapshot)
+    analysis, archive = run_reference(snapshot.organism.proteome_id, tmp_path / "run", fasta=uploaded, profile="plant")
+    assert list(analysis.proteins) == ["LOCAL_ID"]
+    assert [(site.ion, site.tier) for site in analysis.sites] == [("Zn2+", 2)]
+    assert archive.is_file()

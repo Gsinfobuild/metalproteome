@@ -12,10 +12,11 @@ from matplotlib.figure import Figure
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 
-from .core import Analysis, IONS, PROFILES
+from .core import Analysis, IONS, NO_ION_COVERAGE, PROFILES, has_ion_coverage
 
 
-SITE_FIELDS = ("protein_id", "site_id", "ion", "possible_ions", "tier", "residues", "binding_mode", "source", "origin", "ligand")
+SITE_FIELDS = ("protein_id", "site_id", "ion", "possible_ions", "tier", "residues", "binding_mode", "source",
+               "origin", "ligand", "evidence_scope")
 ANNOTATION_FIELDS = ("protein_id", "function", "go_terms", "kegg_orthologs", "source")
 COVERAGE_FIELDS = ("ion", "motif_screened", "proteins_with_imported_evidence", "reference_evidence_proteins",
                    "assigned_proteins", "candidate_proteins")
@@ -124,16 +125,20 @@ def save_figure(figure: Figure, directory: Path, basename: str):
 def make_figures(directory: Path, coverage: list[dict], functions: list[dict]):
     fig = Figure(figsize=(10, 4.3), layout="constrained")
     ax = fig.subplots()
-    positions = range(len(coverage))
-    ax.bar([x - .19 for x in positions], [row["assigned_proteins"] for row in coverage], .38,
-           label="Assigned", color="#086b5e")
-    ax.bar([x + .19 for x in positions], [row["candidate_proteins"] for row in coverage], .38,
-           label="Candidate", color="#b56724")
-    ax.set_xticks(positions, [row["ion"] for row in coverage], rotation=45, ha="right")
-    ax.set_ylabel("Proteins")
-    ax.set_title("Ion assignments and unresolved candidates")
-    ax.legend()
-    ax.set_ylim(bottom=0, top=max(1, ax.get_ylim()[1]))
+    if any(map(has_ion_coverage, coverage)):
+        positions = range(len(coverage))
+        ax.bar([x - .19 for x in positions], [row["assigned_proteins"] for row in coverage], .38,
+               label="Assigned", color="#086b5e")
+        ax.bar([x + .19 for x in positions], [row["candidate_proteins"] for row in coverage], .38,
+               label="Candidate", color="#b56724")
+        ax.set_xticks(positions, [row["ion"] for row in coverage], rotation=45, ha="right")
+        ax.set_ylabel("Proteins")
+        ax.set_title("Ion assignments and unresolved candidates")
+        ax.legend()
+        ax.set_ylim(bottom=0, top=max(1, ax.get_ylim()[1]))
+    else:
+        ax.text(.5, .5, "Ion binding unassessed", ha="center", va="center")
+        ax.set_axis_off()
     save_figure(fig, directory, "ions")
     write_tsv(directory / "ions.tsv", COVERAGE_FIELDS, coverage)
 
@@ -161,6 +166,10 @@ def html_table(fields: tuple, rows: list[dict], table_id: str) -> str:
 
 
 def write_report(path: Path, analysis: Analysis, sites: list[dict], assigned_count: int):
+    assessed = any(map(has_ion_coverage, analysis.coverage))
+    assignment_summary = f"{assigned_count:,} with an assigned ion" if assessed else "Ion binding unassessed"
+    coverage_summary = ("Reviewed UniProtKB records can support assignments. Automated annotations are candidates. "
+                        "Protein-level cofactor records carry no residue positions.") if assessed else NO_ION_COVERAGE
     path.write_text(f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MetalProteome results</title>
@@ -175,12 +184,12 @@ table {{ border-collapse: collapse; width: 100%; text-align: left; }}
 th, td {{ border-bottom: 1px solid #8886; padding: .4rem .6rem; overflow-wrap: anywhere; }}
 input {{ font: inherit; margin: .4rem; padding: .3rem; }}
 </style>
-<header><h1>MetalProteome results</h1><p>{escape(analysis.organism or PROFILES[analysis.profile])} · {len(analysis.proteins):,} input proteins · {assigned_count:,} with an assigned ion</p></header>
-<h2>Ion coverage</h2><p>Reviewed reference evidence and analyst-provided imports are shown separately. Plant motifs flag exploratory calcium, zinc and iron–sulfur sites. Iron–sulfur motifs carry unresolved oxidation states.</p>
+<header><h1>MetalProteome results</h1><p>{escape(analysis.organism or PROFILES[analysis.profile])} · {len(analysis.proteins):,} input proteins · {assignment_summary}</p></header>
+<h2>Ion coverage</h2><p>{coverage_summary}</p>
 {html_table(COVERAGE_FIELDS, analysis.coverage, 'coverage')}
 <h2>Figures</h2><div class="figures"><img src="../figures/ions.svg" alt="Proteins with assigned or candidate ions by ion"><img src="../figures/functions.svg" alt="Counts by functional annotation"></div>
-<h2>Binding sites</h2><label for="query">Filter sites by protein, ion, or evidence</label><input id="query" type="search">
-<p>{len(sites):,} site records. See <a href="../tables/master_table.tsv">protein × ion assignments</a>, <a href="../tables/functional_annotation.tsv">functional annotation</a>, or the <a href="../tables/results.xlsx">workbook</a>.</p>
+<h2>Binding evidence</h2><label for="query">Filter by protein, ion, or evidence</label><input id="query" type="search">
+<p>{len(sites):,} evidence records. See <a href="../tables/master_table.tsv">protein × ion assignments</a>, <a href="../tables/functional_annotation.tsv">functional annotation</a>, or the <a href="../tables/results.xlsx">workbook</a>.</p>
 {html_table(SITE_FIELDS, sites, 'sites')}
 <script>
 const query = document.getElementById('query');
@@ -248,9 +257,10 @@ def write_results(directory: Path, analysis: Analysis):
             ("source", "Evidence citation or name of the exploratory screen"),
             ("origin", "Analyst evidence import, built-in motif screen, or UniProtKB lookup"),
             ("ligand", "Recorded chemical ligand or cofactor label when available"),
+            ("evidence_scope", "Site or protein-level cofactor evidence without a defined binding site"),
             ("motif_screened", "Input proteins screened by an available motif method for the ion"),
             ("proteins_with_imported_evidence", "Unique proteins named by imported records for the ion"),
-            ("reference_evidence_proteins", "Unique proteins with matching reviewed UniProtKB evidence for the ion"),
+            ("reference_evidence_proteins", "Unique proteins with matching reviewed or automated UniProtKB evidence for the ion"),
             ("assigned_proteins", "Unique proteins with a specific ion assignment"),
             ("candidate_proteins", "Unique proteins with the ion listed as a possibility at any unresolved site"),
             ("function", "Imported functional description or exploratory motif label"),
@@ -275,8 +285,8 @@ def write_results(directory: Path, analysis: Analysis):
     (directory / "README.txt").write_text(
         "MetalProteome results\n\nOpen report/index.html after extracting the ZIP.\n"
         "\nTier 1 is recorded experimental evidence. Tier 2 is supported inference. Tier 3 is exploratory. "
-        "Imported tiers are analyst-supplied. UniProtKB tiers use feature-level ECO evidence. "
-        "Sequence checks verify identity and residue numbering. Cofactor feature positions refer to ligand contacts.\n"
+        "Imported tiers are analyst-supplied. Reviewed UniProtKB tiers use evidence codes. Automated records are exploratory. "
+        "Sequence checks verify identity and residue numbering. Protein-level cofactor comments have no residue positions.\n"
         "\nThe master table contains one row per assigned protein and ion. Its best_tier is the minimum "
         "tier across assigned sites. The sites table also records unresolved possible ions. Residues are "
         "one-based labels on the submitted protein after terminal stop removal, separated by semicolons.\n"

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import streamlit as st
 
-from metalproteome.core import IONS, PROFILES, UPLOAD_PROFILES
+from metalproteome.core import IONS, NO_ION_COVERAGE, PROFILES, UPLOAD_PROFILES, has_ion_coverage
 from metalproteome.pipeline import run, run_reference
 from metalproteome.reference import organisms
 from metalproteome.report import site_rows
@@ -35,6 +35,7 @@ with st.sidebar:
     st.header("New analysis")
     use_reference = st.radio("Proteome source", ["Upload FASTA", "UniProt reference"], horizontal=True) == "UniProt reference"
     reference = None
+    upload_reference = None
     fasta = None
     profile = "plant"
     if use_reference:
@@ -52,13 +53,17 @@ with st.sidebar:
     else:
         profile = st.selectbox("Proteome type", list(UPLOAD_PROFILES), format_func=UPLOAD_PROFILES.__getitem__)
         fasta = st.file_uploader("Protein FASTA", type=["fasta", "faa", "fa"])
+        lookup_choices = [row for row in organisms() if (row.profile == "plant") == (profile == "plant")]
+        upload_reference = st.selectbox("Reference evidence (optional)", lookup_choices, index=None,
+                                        placeholder="Select a UniProt reference to match your FASTA",
+                                        format_func=lambda row: f"{row.label} · {row.proteome_id}")
         if profile == "microbe":
-            st.caption("For nonpathogenic microbial proteomes. Supply a site-evidence TSV for ion assignments.")
+            st.caption("For nonpathogenic microbial proteomes. Supply a site-evidence TSV or match the FASTA to a laboratory reference.")
     evidence = st.file_uploader("Site evidence TSV", type=["tsv"], help="Optional curated or precomputed evidence")
     annotations = st.file_uploader("Functional annotation TSV", type=["tsv"], help="Optional validated annotations")
     submit = st.button("Run analysis", type="primary", disabled=fasta is None and reference is None)
     demo = st.button("Open example run")
-    st.caption("Plant motif screens flag zinc, calcium, and iron–sulfur candidates. Reference runs also read reviewed UniProtKB evidence.")
+    st.caption("Reference lookup can add reviewed evidence and automated candidates for matching sequences.")
     with st.expander("Mycobacterial taxonomy"):
         st.caption("Species and strain records from NCBI Taxonomy. MAC109 links to its subspecies record.")
         st.markdown("\n".join(
@@ -92,7 +97,11 @@ if submit or demo:
                     else:
                         fasta_path = work / "input.fasta"
                         fasta_path.write_bytes(fasta.getvalue())
-                        analysis, archive = run(fasta_path, work / "results", profile, evidence_path, annotation_path)
+                        if upload_reference is None:
+                            analysis, archive = run(fasta_path, work / "results", profile, evidence_path, annotation_path)
+                        else:
+                            analysis, archive = run_reference(upload_reference.proteome_id, work / "results",
+                                                              evidence_path, annotation_path, fasta=fasta_path, profile=profile)
                         input_name = fasta.name
                 st.session_state["results"] = {
                     "demo": demo,
@@ -122,16 +131,20 @@ if result["demo"]:
     st.info("Synthetic example. The sequences and imported evidence are demonstration data.")
 
 metrics = st.columns(3)
+assessed_ions = sum(map(has_ion_coverage, result["coverage"]))
 metrics[0].metric("Input proteins", result["input_count"])
-metrics[1].metric("Proteins with an assigned ion", result["assigned_count"])
-metrics[2].metric("Ions with screening or evidence", sum(
-    row["motif_screened"] > 0 or row["proteins_with_imported_evidence"] > 0 or row.get("reference_evidence_proteins", 0) > 0
-    for row in result["coverage"]
-))
+metrics[1].metric("Proteins with an assigned ion", result["assigned_count"] if assessed_ions else "Unassessed")
+metrics[2].metric("Ions with screening or evidence", assessed_ions)
+if assessed_ions:
+    with_evidence = {site["protein_id"] for site in result["sites"]}
+    st.caption(f"{len(with_evidence) - result['assigned_count']:,} proteins with candidate evidence only.")
 
-overview, sites, annotations_tab, export = st.tabs(["Overview", "Binding sites", "Functional annotation", "Export"])
+overview, sites, annotations_tab, export = st.tabs(["Overview", "Binding evidence", "Functional annotation", "Export"])
 with overview:
-    st.image(result["figure"], caption="Assigned proteins and unresolved candidates by ion")
+    if assessed_ions:
+        st.image(result["figure"], caption="Assigned proteins and unresolved candidates by ion")
+    else:
+        st.info(NO_ION_COVERAGE)
     st.subheader("Ion coverage")
     st.dataframe(result["coverage"], hide_index=True)
 with sites:
@@ -141,7 +154,7 @@ with sites:
         shown = [site for site in shown if not site["ion"]]
     elif ion != "All":
         shown = [site for site in shown if site["ion"] == ion or ion in site["possible_ions"].split(";")]
-    st.caption(f"{len(shown):,} site records")
+    st.caption(f"{len(shown):,} evidence records")
     if shown:
         st.dataframe(shown, hide_index=True)
     else:

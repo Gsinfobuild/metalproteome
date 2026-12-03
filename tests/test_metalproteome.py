@@ -1,4 +1,4 @@
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -143,6 +143,7 @@ def test_streamlit_example_run():
 @pytest.mark.parametrize(("profile", "label", "expected_origin", "assigned"), [
     ("plant", "Plants", "motif_screen", 0),
     ("microbe", "Microbes", "imported", 1),
+    ("microbe", "Microbes", None, 0),
 ])
 def test_streamlit_upload_uses_provided_fasta(profile, label, expected_origin, assigned):
     testing = pytest.importorskip("streamlit.testing.v1")
@@ -157,7 +158,7 @@ def test_streamlit_upload_uses_provided_fasta(profile, label, expected_origin, a
 
     fasta = next(item for item in app.file_uploader if item.label == "Protein FASTA")
     fasta.set_value(("my-proteome.faa", (EXAMPLES / "plant_demo.fasta").read_bytes(), "text/plain"))
-    if profile == "microbe":
+    if expected_origin == "imported":
         evidence = next(item for item in app.file_uploader if item.label == "Site evidence TSV")
         evidence.set_value(("evidence.tsv", (EXAMPLES / "site_evidence.tsv").read_bytes(), "text/tab-separated-values"))
     app.run()
@@ -169,4 +170,11 @@ def test_streamlit_upload_uses_provided_fasta(profile, label, expected_origin, a
     assert result["organism"] == label
     assert result["input_count"] == 5
     assert result["assigned_count"] == assigned
-    assert {site["origin"] for site in result["sites"]} == {expected_origin}
+    if expected_origin is None:
+        assert not result["sites"]
+        assert app.metric[1].value == "Unassessed"
+        assert any("No ion evidence available" in item.value for item in app.info)
+        with ZipFile(BytesIO(result["zip"])) as bundle:
+            assert b"Ion binding unassessed" in bundle.read("report/index.html")
+    else:
+        assert {site["origin"] for site in result["sites"]} == {expected_origin}
