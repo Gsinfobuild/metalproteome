@@ -15,7 +15,7 @@ python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m streamlit run app/Home.py --server.address 127.0.0.1
 ```
 
-Open **Open example run** in the app to explore synthetic sequences and evidence. Choose **UniProt reference** and search the **Reference organism** picker by name or proteome ID, such as `UP000000757` for *M. smegmatis* mc²155. To analyze your own proteome, choose **Upload FASTA** and a profile. Both routes accept local evidence and annotation TSVs. The app keeps uploads and results on the local machine.
+Open **Open example run** in the app to explore synthetic sequences and evidence. Choose **UniProt reference** and search the **Reference organism** picker by name or proteome ID, such as `UP000000757` for *M. smegmatis* mc²155. To use your own protein FASTA, choose **Upload FASTA**, then **Plants** or **Microbes**. Plant uploads run the motif screens. For nonpathogenic microbial uploads, ion assignments come from an optional site-evidence TSV. Both upload profiles accept a functional annotation TSV. The app keeps uploads and results on the local machine.
 
 Open **Mycobacterial taxonomy** in the sidebar to look up the listed species and strains in NCBI Taxonomy.
 

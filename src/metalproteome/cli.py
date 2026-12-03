@@ -6,6 +6,7 @@ from pathlib import Path
 from zipfile import BadZipFile
 
 from .bundle import export_bundle, verify_bundle
+from .core import UPLOAD_PROFILES
 from .reference import organisms
 
 
@@ -18,7 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--input", type=Path, help="Protein FASTA")
     source.add_argument("--reference", help="Cataloged UniProt proteome ID")
     analysis.add_argument("--out", type=Path, required=True, help="New run directory")
-    analysis.add_argument("--profile", choices=("plant", "smegmatis"), help="Profile for a local FASTA (default: plant)")
+    analysis.add_argument("--profile", choices=(*UPLOAD_PROFILES, "smegmatis"),
+                          help="Profile for a local FASTA (default: plant)")
     analysis.add_argument("--evidence", type=Path, help="Optional site evidence TSV")
     analysis.add_argument("--annotations", type=Path, help="Optional functional annotation TSV")
 

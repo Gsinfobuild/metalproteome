@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import streamlit as st
 
-from metalproteome.core import IONS, PROFILES
+from metalproteome.core import IONS, PROFILES, UPLOAD_PROFILES
 from metalproteome.pipeline import run, run_reference
 from metalproteome.reference import organisms
 from metalproteome.report import site_rows
@@ -50,8 +50,10 @@ with st.sidebar:
         if reference.source:
             st.markdown(f"[Laboratory strain record]({reference.source})")
     else:
-        profile = st.selectbox("Organism profile", ["plant", "smegmatis"], format_func=PROFILES.__getitem__)
+        profile = st.selectbox("Proteome type", list(UPLOAD_PROFILES), format_func=UPLOAD_PROFILES.__getitem__)
         fasta = st.file_uploader("Protein FASTA", type=["fasta", "faa", "fa"])
+        if profile == "microbe":
+            st.caption("For nonpathogenic microbial proteomes. Supply a site-evidence TSV for ion assignments.")
     evidence = st.file_uploader("Site evidence TSV", type=["tsv"], help="Optional curated or precomputed evidence")
     annotations = st.file_uploader("Functional annotation TSV", type=["tsv"], help="Optional validated annotations")
     submit = st.button("Run analysis", type="primary", disabled=fasta is None and reference is None)

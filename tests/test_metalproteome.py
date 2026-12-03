@@ -138,3 +138,35 @@ def test_streamlit_example_run():
     app.session_state["results"] = saved
     app.run()
     assert not app.exception
+
+
+@pytest.mark.parametrize(("profile", "label", "expected_origin", "assigned"), [
+    ("plant", "Plants", "motif_screen", 0),
+    ("microbe", "Microbes", "imported", 1),
+])
+def test_streamlit_upload_uses_provided_fasta(profile, label, expected_origin, assigned):
+    testing = pytest.importorskip("streamlit.testing.v1")
+    app = testing.AppTest.from_file(str(ROOT / "app" / "Home.py"), default_timeout=30).run()
+    if not hasattr(app, "file_uploader"):
+        pytest.skip("This Streamlit version lacks file-uploader app testing.")
+    assert app.radio[0].value == "Upload FASTA"
+    selector = next(item for item in app.selectbox if item.label == "Proteome type")
+    assert selector.options == ["Plants", "Microbes"]
+    selector.set_value(profile).run()
+    assert all(item.label != "Reference organism" for item in app.selectbox)
+
+    fasta = next(item for item in app.file_uploader if item.label == "Protein FASTA")
+    fasta.set_value(("my-proteome.faa", (EXAMPLES / "plant_demo.fasta").read_bytes(), "text/plain"))
+    if profile == "microbe":
+        evidence = next(item for item in app.file_uploader if item.label == "Site evidence TSV")
+        evidence.set_value(("evidence.tsv", (EXAMPLES / "site_evidence.tsv").read_bytes(), "text/tab-separated-values"))
+    app.run()
+    next(button for button in app.button if button.label == "Run analysis").click().run()
+    assert not app.exception
+    assert not app.error
+    result = app.session_state["results"]
+    assert result["input"] == "my-proteome.faa"
+    assert result["organism"] == label
+    assert result["input_count"] == 5
+    assert result["assigned_count"] == assigned
+    assert {site["origin"] for site in result["sites"]} == {expected_origin}

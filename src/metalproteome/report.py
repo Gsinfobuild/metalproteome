@@ -281,7 +281,7 @@ def write_results(directory: Path, analysis: Analysis):
         "tier across assigned sites. The sites table also records unresolved possible ions. Residues are "
         "one-based labels on the submitted protein after terminal stop removal, separated by semicolons.\n"
         "\nThe plant profile screens for Cys2/His2, paired EF-hand, and 2Fe–2S ferredoxin motif candidates. "
-        "A no-call FASTA covers that assessed scope. The laboratory-reference profile reports evidence coverage. "
+        "A no-call FASTA covers that assessed scope. Microbial uploads and laboratory references report evidence coverage. "
         "No file in this run represents a confirmed negative or an independently validated all-ion scan.\n"
         "\nFunctional annotations are imported or inferred from the motif. Function and residue counts "
         "are descriptive. Enrichment requires a separately validated background.\n",

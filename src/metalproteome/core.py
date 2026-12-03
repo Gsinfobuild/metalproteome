@@ -13,7 +13,8 @@ IONS = (
     "Ca2+", "Cu2+", "Fe3+", "Mg2+", "Mn2+", "Zn2+", "Cd2+", "Fe2+", "Ni2+",
     "Hg2+", "Co2+", "Cu+", "Au+", "Ba2+", "Pb2+", "Pt2+", "Sm3+", "Sr2+",
 )
-PROFILES = {"plant": "Plant", "smegmatis": "M. smegmatis mc²155 laboratory reference",
+UPLOAD_PROFILES = {"plant": "Plants", "microbe": "Microbes"}
+PROFILES = {**UPLOAD_PROFILES, "smegmatis": "M. smegmatis mc²155 laboratory reference",
             "mycobacterial_reference": "Mycobacterial laboratory reference"}
 BINDING_MODES = {
     "direct", "heme", "iron_sulfur", "chlorophyll", "nucleotide_associated",
