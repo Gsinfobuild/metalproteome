@@ -1,6 +1,7 @@
 """Local Streamlit interface for MetalProteome."""
 
 import csv
+from dataclasses import asdict
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -8,6 +9,7 @@ from tempfile import TemporaryDirectory
 import streamlit as st
 
 from metalproteome.core import IONS, NO_ION_COVERAGE, PROFILES, UPLOAD_PROFILES, has_ion_coverage
+from metalproteome.metal_counts import COUNTING_NOTE, benchmark_context
 from metalproteome.pipeline import run, run_reference
 from metalproteome.reference import organisms
 from metalproteome.report import site_rows
@@ -69,6 +71,11 @@ with st.sidebar:
             st.caption("For nonpathogenic microbial proteomes. Supply a site-evidence TSV or match the FASTA to a laboratory reference.")
     evidence = st.file_uploader("Site evidence TSV", type=["tsv"], help="Optional curated or precomputed evidence")
     annotations = st.file_uploader("Functional annotation TSV", type=["tsv"], help="Optional validated annotations")
+    benchmark = None
+    if reference is not None or profile == "plant" or upload_reference is not None:
+        with st.expander("External benchmark"):
+            benchmark = st.file_uploader("Benchmark totals TSV", type=["tsv"],
+                                        help="Use metal and proteins columns. Use Any metal for the total and Input proteins for the optional input size.")
     qc_only = profile == "microbe" and upload_reference is None and evidence is None
     run_label = "Run FASTA quality checks" if qc_only else "Run analysis"
     submit = st.button(run_label, type="primary", disabled=fasta is None and reference is None)
@@ -98,21 +105,27 @@ if submit or demo:
                 else:
                     evidence_path = work / "evidence.tsv" if evidence else None
                     annotation_path = work / "annotation.tsv" if annotations else None
+                    benchmark_path = work / "benchmark.tsv" if benchmark else None
                     if evidence_path is not None:
                         evidence_path.write_bytes(evidence.getvalue())
                     if annotation_path is not None:
                         annotation_path.write_bytes(annotations.getvalue())
+                    if benchmark_path is not None:
+                        benchmark_path.write_bytes(benchmark.getvalue())
                     if reference is not None:
-                        analysis, archive = run_reference(reference.proteome_id, work / "results", evidence_path, annotation_path)
+                        analysis, archive = run_reference(reference.proteome_id, work / "results", evidence_path,
+                                                          annotation_path, benchmark=benchmark_path)
                         input_name = f"{reference.proteome_id}.fasta"
                     else:
                         fasta_path = work / "input.fasta"
                         fasta_path.write_bytes(fasta.getvalue())
                         if upload_reference is None:
-                            analysis, archive = run(fasta_path, work / "results", profile, evidence_path, annotation_path)
+                            analysis, archive = run(fasta_path, work / "results", profile, evidence_path,
+                                                    annotation_path, benchmark=benchmark_path)
                         else:
                             analysis, archive = run_reference(upload_reference.proteome_id, work / "results",
-                                                              evidence_path, annotation_path, fasta=fasta_path, profile=profile)
+                                                              evidence_path, annotation_path, fasta=fasta_path, profile=profile,
+                                                              benchmark=benchmark_path)
                         input_name = fasta.name
                 st.session_state["results"] = {
                     "demo": demo,
@@ -125,6 +138,7 @@ if submit or demo:
                     "functions": [vars(item) for item in analysis.annotations],
                     "database_details": analysis.database_details,
                     "database_sources": analysis.database_sources,
+                    "metal_report": asdict(analysis.metal_report) if analysis.metal_report else None,
                     "figure": (archive.parent / "figures" / "ions.png").read_bytes(),
                     "zip": archive.read_bytes(),
                 }
@@ -153,7 +167,10 @@ if assessed_ions:
     with_evidence = {site["protein_id"] for site in result["sites"]}
     st.caption(f"{len(with_evidence) - result['assigned_count']:,} proteins with candidate evidence only.")
 
-overview, sites, annotations_tab, export = st.tabs(["Overview", "Binding evidence", "Functional annotation", "Export"])
+metal_report = result.get("metal_report")
+extra_tabs = ["Metal counts"] if metal_report else []
+overview, *metal_tabs, sites, annotations_tab, export = st.tabs(
+    ["Overview", *extra_tabs, "Binding evidence", "Functional annotation", "Export"])
 with overview:
     if assessed_ions:
         st.image(result["figure"], caption="Assigned proteins and unresolved candidates by ion")
@@ -161,6 +178,27 @@ with overview:
         st.info(NO_ION_COVERAGE)
     st.subheader("Ion coverage")
     st.dataframe(result["coverage"], hide_index=True)
+if metal_report:
+    with metal_tabs[0]:
+        st.caption(COUNTING_NOTE)
+        st.dataframe(metal_report["counts"], hide_index=True, column_config={
+            "metal": "Metal", "assessment": "Assessment", "assigned_proteins": "Assigned",
+            "experimental_proteins": "With experimental assignment",
+            "supported_inference_only_proteins": "With supported inference only",
+            "candidate_only_proteins": "Candidate only", "proteins_with_evidence": "With any evidence",
+            "heme_or_iron_sulfur_proteins": "With heme or iron–sulfur evidence",
+        })
+        if metal_report["binding_modes"]:
+            with st.expander("Binding modes"):
+                st.caption("A protein can appear in multiple binding modes.")
+                st.dataframe(metal_report["binding_modes"], hide_index=True)
+        if metal_report["comparison"]:
+            st.subheader("External benchmark")
+            st.caption(benchmark_context(result["input_count"], metal_report["external_input_proteins"]))
+            st.dataframe(metal_report["comparison"], hide_index=True, column_config={
+                "metal": "Metal", "assessment": "Assessment", "external_proteins": "External count",
+                "assigned_proteins": "Assigned", "proteins_with_evidence": "With any evidence",
+            })
 with sites:
     ion = st.selectbox("Filter by ion", ["All", "Unresolved", *IONS])
     shown = result["sites"]

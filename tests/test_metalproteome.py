@@ -6,7 +6,8 @@ from openpyxl import load_workbook
 import pytest
 
 from metalproteome.bundle import export_bundle, verify_bundle
-from metalproteome.core import IONS, analyze, read_fasta
+from metalproteome.core import IONS, Site, analyze, read_fasta, summarize_coverage
+from metalproteome.metal_counts import read_benchmark, summarize_metals
 from metalproteome.pipeline import run
 
 
@@ -63,9 +64,12 @@ def test_import_rejects_residue_and_hash_mismatch():
 
 @pytest.fixture(scope="module")
 def completed_run(tmp_path_factory):
-    directory = tmp_path_factory.mktemp("completed") / "run"
+    workspace = tmp_path_factory.mktemp("completed")
+    directory = workspace / "run"
+    benchmark = workspace / "benchmark.tsv"
+    benchmark.write_text("metal\tproteins\nInput proteins\t5\nAny metal\t4\nFe\t2\nCu\t1\n", encoding="utf-8")
     result, archive = run(EXAMPLES / "plant_demo.fasta", directory, "plant",
-                          EXAMPLES / "site_evidence.tsv", EXAMPLES / "functional_annotation.tsv")
+                          EXAMPLES / "site_evidence.tsv", EXAMPLES / "functional_annotation.tsv", benchmark=benchmark)
     return directory, result, archive
 
 
@@ -80,14 +84,50 @@ def test_run_exports_all_views(completed_run):
         assert b"DEMO-DUAL" in bundle.read("sequences/by_ion/Zn2plus/tier1.fasta")
         assert b"DEMO-NONE" in bundle.read("sequences/no_call_in_assessed_scope.fasta")
         assert b"../figures/ions.svg" in bundle.read("report/index.html")
+        assert b'id="benchmark"' in bundle.read("report/index.html")
+        assert b"Cu\tUnassessed\t1\t\t\n" in bundle.read("tables/benchmark_comparison.tsv")
+        assert {"tables/metal_counts.tsv", "tables/metal_binding_modes.tsv"} <= set(bundle.namelist())
         annotations_header = bundle.read("tables/functional_annotation.tsv").splitlines()[0].decode().split("\t")
         assert {"ec_numbers", "interpro_ids", "pfam_ids", "pdb_ids", "subcellular_locations"} <= set(annotations_header)
         for stem in ("ions", "functions"):
             assert {f"figures/{stem}.{extension}" for extension in ("svg", "pdf", "png", "tsv")} <= set(bundle.namelist())
     assert verify_bundle(archive)["status"] == "complete"
     workbook = load_workbook(directory / "tables" / "results.xlsx", read_only=True)
-    assert "Annotations" in workbook.sheetnames
+    assert {"Annotations", "Metal counts", "Metal binding modes", "External comparison"} <= set(workbook.sheetnames)
     workbook.close()
+
+
+def test_metal_counts_merge_valence_and_deduplicate_proteins_across_evidence_tiers():
+    analysis = analyze(StringIO(">A\nMCH\n>B\nMCC\n>C\nMDH\n"), "plant")
+    analysis.sites = [
+        Site("A", "1", "Fe2+", (), 1, (), "direct", "fixture", "imported"),
+        Site("A", "2", "Fe3+", (), 2, (), "heme", "fixture", "imported"),
+        Site("A", "3", "", ("Fe2+", "Fe3+"), 3, (), "iron_sulfur", "fixture", "imported"),
+        Site("B", "1", "", ("Fe2+", "Fe3+"), 3, (), "iron_sulfur", "fixture", "imported"),
+        Site("B", "2", "Zn2+", (), 2, (), "direct", "fixture", "imported"),
+        Site("C", "1", "Fe3+", (), 2, (), "direct", "fixture", "imported"),
+    ]
+    analysis.coverage = summarize_coverage(analysis.profile, analysis.proteins, analysis.sites)
+    report = summarize_metals(analysis, {"Fe": 3, "Cu": 1})
+    counts = {row["metal"]: row for row in report.counts}
+    assert counts["Fe"] == {
+        "metal": "Fe", "assessment": "Assessed", "assigned_proteins": 2, "experimental_proteins": 1,
+        "supported_inference_only_proteins": 1, "candidate_only_proteins": 1,
+        "proteins_with_evidence": 3, "heme_or_iron_sulfur_proteins": 2,
+    }
+    assert counts["Any metal"]["proteins_with_evidence"] == 3
+    assert counts["Any metal"]["candidate_only_proteins"] == 0
+    assert report.comparison[1]["assigned_proteins"] is None
+
+
+@pytest.mark.parametrize("rows, message", [
+    ("Fe\t2\nFe\t3\n", "repeated benchmark label"),
+    ("Fe\t-2\n", "nonnegative whole protein count"),
+    ("Input proteins\t2\nFe\t3\n", "exceeds the external input protein count"),
+])
+def test_benchmark_rejects_invalid_totals(rows, message):
+    with pytest.raises(ValueError, match=message):
+        read_benchmark(StringIO("metal\tproteins\n" + rows))
 
 
 def test_repackage_and_detect_tampering(tmp_path, completed_run):
@@ -164,6 +204,9 @@ def test_streamlit_upload_uses_provided_fasta(profile, label, expected_origin, a
     if expected_origin == "imported":
         evidence = next(item for item in app.file_uploader if item.label == "Site evidence TSV")
         evidence.set_value(("evidence.tsv", (EXAMPLES / "site_evidence.tsv").read_bytes(), "text/tab-separated-values"))
+    if profile == "plant":
+        benchmark = next(item for item in app.file_uploader if item.label == "Benchmark totals TSV")
+        benchmark.set_value(("benchmark.tsv", b"metal\tproteins\nFe\t2\n", "text/tab-separated-values"))
     app.run()
     action = "Run FASTA quality checks" if expected_origin is None else "Run analysis"
     if expected_origin is None:
@@ -176,6 +219,11 @@ def test_streamlit_upload_uses_provided_fasta(profile, label, expected_origin, a
     assert result["organism"] == label
     assert result["input_count"] == 5
     assert result["assigned_count"] == assigned
+    if profile == "plant":
+        assert result["metal_report"]["comparison"] == [
+            dict(metal="Fe", assessment="Assessed", external_proteins=2, assigned_proteins=0,
+                 proteins_with_evidence=1),
+        ]
     if expected_origin is None:
         assert not result["sites"]
         assert app.metric[1].value == "Unassessed"

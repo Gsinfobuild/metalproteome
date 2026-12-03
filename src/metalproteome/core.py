@@ -6,7 +6,10 @@ import csv
 from dataclasses import dataclass, field
 from hashlib import sha256
 import re
-from typing import Iterable, TextIO
+from typing import TYPE_CHECKING, Iterable, TextIO
+
+if TYPE_CHECKING:
+    from .metal_counts import MetalReport
 
 
 IONS = (
@@ -90,6 +93,7 @@ class Analysis:
     organism: str = ""
     database_details: list[dict] = field(default_factory=list)
     database_sources: list[dict] = field(default_factory=list)
+    metal_report: "MetalReport | None" = None
 
 
 def read_fasta(lines: Iterable[str]) -> dict[str, Protein]:

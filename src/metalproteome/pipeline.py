@@ -13,14 +13,18 @@ from tempfile import TemporaryDirectory
 from .bundle import export_bundle
 from .core import IONS, Analysis, analyze, summarize_coverage
 from .database_details import metadata_for_annotations
+from .metal_counts import read_benchmark, summarize_metals
 from .reference import REVIEWED, ReferenceSnapshot, fetch_snapshot, organism_for, reference_evidence, validate_laboratory_upload
 from .report import write_results
 
 
 def run(fasta: Path, output: Path, profile: str, evidence: Path | None = None,
-        annotations: Path | None = None, *, snapshot: ReferenceSnapshot | None = None) -> tuple[Analysis, Path]:
+        annotations: Path | None = None, *, snapshot: ReferenceSnapshot | None = None,
+        benchmark: Path | None = None) -> tuple[Analysis, Path]:
     if output.exists():
         raise ValueError(f"Output already exists: {output}. Use a new run directory.")
+    if benchmark is not None and profile != "plant" and snapshot is None:
+        raise ValueError("Benchmark comparisons are available for plant and cataloged laboratory reference runs.")
     inputs = {}
 
     def load(path: Path | None, kind: str) -> StringIO | None:
@@ -30,6 +34,8 @@ def run(fasta: Path, output: Path, profile: str, evidence: Path | None = None,
         inputs[kind] = {"name": path.name, "sha256": sha256(data).hexdigest(), "bytes": len(data)}
         return StringIO(data.decode("utf-8-sig"), newline=None)
 
+    benchmark_text = load(benchmark, "benchmark")
+    external_totals = read_benchmark(benchmark_text) if benchmark_text is not None else {}
     fasta_text = load(fasta, "fasta")
     analysis = analyze(fasta_text, profile, load(evidence, "evidence"), load(annotations, "annotations"))
     reference = None
@@ -59,6 +65,8 @@ def run(fasta: Path, output: Path, profile: str, evidence: Path | None = None,
             "source_url": f"https://www.uniprot.org/proteomes/{snapshot.organism.proteome_id}",
             "data_license": "https://creativecommons.org/licenses/by/4.0/",
         }
+    if profile == "plant" or snapshot is not None:
+        analysis.metal_report = summarize_metals(analysis, external_totals)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent, prefix=".metalproteome-") as temporary:
         staged = Path(temporary) / "run"
@@ -73,6 +81,8 @@ def run(fasta: Path, output: Path, profile: str, evidence: Path | None = None,
             "configured_ions": list(IONS),
             "inputs": inputs,
             "reference": reference,
+            "external_benchmark_input_proteins": (analysis.metal_report.external_input_proteins
+                                                  if analysis.metal_report else None),
             "versions": {"python": python_version(), **{package: version(package)
                          for package in ("metalproteome", "matplotlib", "openpyxl")}},
             "stages": {
@@ -91,7 +101,7 @@ def run(fasta: Path, output: Path, profile: str, evidence: Path | None = None,
 
 def run_reference(proteome_id: str, output: Path, evidence: Path | None = None,
                   annotations: Path | None = None, *, fasta: Path | None = None,
-                  profile: str | None = None) -> tuple[Analysis, Path]:
+                  profile: str | None = None, benchmark: Path | None = None) -> tuple[Analysis, Path]:
     if output.exists():
         raise ValueError(f"Output already exists: {output}. Use a new run directory.")
     organism = organism_for(proteome_id)
@@ -103,4 +113,4 @@ def run_reference(proteome_id: str, output: Path, evidence: Path | None = None,
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent, prefix=".metalproteome-reference-") as temporary:
         snapshot = fetch_snapshot(organism, Path(temporary))
-        return run(fasta or snapshot.fasta, output, profile, evidence, annotations, snapshot=snapshot)
+        return run(fasta or snapshot.fasta, output, profile, evidence, annotations, snapshot=snapshot, benchmark=benchmark)

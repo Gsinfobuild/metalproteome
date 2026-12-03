@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     analysis.add_argument("--match-reference", help="Match the uploaded FASTA against a supported UniProt proteome")
     analysis.add_argument("--evidence", type=Path, help="Optional site evidence TSV")
     analysis.add_argument("--annotations", type=Path, help="Optional functional annotation TSV")
+    analysis.add_argument("--benchmark", type=Path, help="Optional external totals TSV for plant or cataloged laboratory runs")
 
     export = commands.add_parser("export", help="Repackage a completed run")
     export.add_argument("--run-dir", type=Path, required=True)
@@ -43,12 +44,13 @@ def main(argv: list[str] | None = None) -> int:
             if args.reference:
                 if args.profile is not None or args.match_reference:
                     raise ValueError("Reference runs use the profile from the organism catalog. --match-reference requires --input.")
-                _, path = run_reference(args.reference, args.out, args.evidence, args.annotations)
+                _, path = run_reference(args.reference, args.out, args.evidence, args.annotations, benchmark=args.benchmark)
             elif args.match_reference:
                 _, path = run_reference(args.match_reference, args.out, args.evidence, args.annotations,
-                                        fasta=args.input, profile=args.profile or "plant")
+                                        fasta=args.input, profile=args.profile or "plant", benchmark=args.benchmark)
             else:
-                _, path = run(args.input, args.out, args.profile or "plant", args.evidence, args.annotations)
+                _, path = run(args.input, args.out, args.profile or "plant", args.evidence, args.annotations,
+                              benchmark=args.benchmark)
             print(path.resolve())
         elif args.command == "export":
             path = export_bundle(args.run_dir, args.out or args.run_dir / "results_bundle.zip")

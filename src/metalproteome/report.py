@@ -14,6 +14,7 @@ from openpyxl.cell import WriteOnlyCell
 
 from .core import Analysis, IONS, NO_ION_COVERAGE, PROFILES, has_ion_coverage
 from .database_details import DETAIL_FIELDS
+from .metal_counts import BENCHMARK_FIELDS, COUNT_FIELDS, COUNTING_NOTE, MODE_FIELDS, benchmark_context
 
 
 SITE_FIELDS = ("protein_id", "site_id", "ion", "possible_ions", "tier", "residues", "binding_mode", "source",
@@ -162,7 +163,8 @@ def make_figures(directory: Path, coverage: list[dict], functions: list[dict]):
 
 def html_table(fields: tuple, rows: list[dict], table_id: str) -> str:
     heading = "".join(f'<th scope="col">{escape(field.replace("_", " ").capitalize())}</th>' for field in fields)
-    body = "".join("<tr>" + "".join(f"<td>{escape(str(row[field]))}</td>" for field in fields) + "</tr>"
+    body = "".join("<tr>" + "".join(f"<td>{escape(str(row[field])) if row[field] is not None else '—'}</td>"
+                                    for field in fields) + "</tr>"
                    for row in rows)
     return f'<div class="table"><table id="{table_id}"><thead><tr>{heading}</tr></thead><tbody>{body}</tbody></table></div>'
 
@@ -176,6 +178,16 @@ def write_report(path: Path, analysis: Analysis, sites: list[dict], assigned_cou
     database_link = ('<p><a href="../tables/database_details.tsv">Database details</a> include InterPro entries, '
                      'QuickGO term definitions, and PDBe structure summaries when available.</p>'
                      if analysis.database_details else "")
+    metal_section = ""
+    if metal_report := analysis.metal_report:
+        metal_section = f"<h2>Metal counts</h2><p>{COUNTING_NOTE}</p>" + html_table(COUNT_FIELDS, metal_report.counts, "metals")
+        if metal_report.binding_modes:
+            metal_section += ('<details><summary>Binding modes</summary><p>A protein can appear in multiple binding modes.</p>'
+                              + html_table(MODE_FIELDS, metal_report.binding_modes, "binding-modes") + "</details>")
+        if metal_report.comparison:
+            context = benchmark_context(len(analysis.proteins), metal_report.external_input_proteins)
+            metal_section += (f"<h2>External benchmark</h2><p>{context} Treat the reported totals as a comparison of counts.</p>"
+                              + html_table(BENCHMARK_FIELDS, metal_report.comparison, "benchmark"))
     path.write_text(f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MetalProteome results</title>
@@ -193,6 +205,7 @@ input {{ font: inherit; margin: .4rem; padding: .3rem; }}
 <header><h1>MetalProteome results</h1><p>{escape(analysis.organism or PROFILES[analysis.profile])} · {len(analysis.proteins):,} input proteins · {assignment_summary}</p></header>
 <h2>Ion coverage</h2><p>{coverage_summary}</p>
 {html_table(COVERAGE_FIELDS, analysis.coverage, 'coverage')}
+{metal_section}
 <h2>Figures</h2><div class="figures"><img src="../figures/ions.svg" alt="Proteins with assigned or candidate ions by ion"><img src="../figures/functions.svg" alt="Counts by functional annotation"></div>
 <h2>Binding evidence</h2><label for="query">Filter by protein, ion, or evidence</label><input id="query" type="search">
 <p>{len(sites):,} evidence records. See <a href="../tables/master_table.tsv">protein × ion assignments</a>, <a href="../tables/functional_annotation.tsv">functional annotation</a>, or the <a href="../tables/results.xlsx">workbook</a>.</p>
@@ -244,6 +257,16 @@ def write_results(directory: Path, analysis: Analysis):
     if analysis.database_details:
         write_tsv(tables / "database_details.tsv", DETAIL_FIELDS, analysis.database_details)
         workbook_tables.append(("Database details", DETAIL_FIELDS, analysis.database_details))
+    if metal_report := analysis.metal_report:
+        for filename, sheet, fields, rows in (
+            ("metal_counts", "Metal counts", COUNT_FIELDS, metal_report.counts),
+            ("metal_binding_modes", "Metal binding modes", MODE_FIELDS, metal_report.binding_modes),
+        ):
+            write_tsv(tables / f"{filename}.tsv", fields, rows)
+            workbook_tables.append((sheet, fields, rows))
+        if metal_report.comparison:
+            write_tsv(tables / "benchmark_comparison.tsv", BENCHMARK_FIELDS, metal_report.comparison)
+            workbook_tables.append(("External comparison", BENCHMARK_FIELDS, metal_report.comparison))
     write_tsv(tables / "ion_coverage.tsv", COVERAGE_FIELDS, analysis.coverage)
     write_tsv(tables / "master_table.tsv", CALL_FIELDS, calls)
     write_tsv(tables / "sites.tsv", SITE_FIELDS, sites)
@@ -273,6 +296,14 @@ def write_results(directory: Path, analysis: Analysis):
             ("reference_evidence_proteins", "Unique proteins with matching reviewed or automated UniProtKB evidence for the ion"),
             ("assigned_proteins", "Unique proteins with a specific ion assignment"),
             ("candidate_proteins", "Unique proteins with the ion listed as a possibility at any unresolved site"),
+            ("metal", "Chemical element across configured oxidation states or Any metal across all configured ions"),
+            ("assessment", "Assessed when at least one ion for the element had screening or evidence"),
+            ("experimental_proteins", "Unique proteins with a tier 1 assignment for the metal"),
+            ("supported_inference_only_proteins", "Unique proteins with tier 2 assignments and no tier 1 assignment for the metal"),
+            ("candidate_only_proteins", "Unique proteins with candidate evidence and no assignment for the metal"),
+            ("proteins_with_evidence", "Unique proteins with a specific assignment or candidate evidence for the metal"),
+            ("heme_or_iron_sulfur_proteins", "Unique proteins with heme or iron-sulfur evidence for the metal"),
+            ("external_proteins", "Aggregate protein count supplied in the external benchmark TSV"),
             ("function", "Imported functional description or exploratory motif label"),
             ("go_terms", "Imported semicolon-separated Gene Ontology terms"),
             ("kegg_orthologs", "Imported semicolon-separated KEGG Orthology identifiers"),
