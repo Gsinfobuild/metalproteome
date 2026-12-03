@@ -1,5 +1,7 @@
 from io import StringIO
+import json
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -121,13 +123,26 @@ def test_reference_lookup_analyzes_the_uploaded_fasta(tmp_path, monkeypatch):
     canonical = tmp_path / "reference.fasta"
     canonical.write_text(">REF\nMADCGH\n>ONLY_REFERENCE\nMLAG\n", encoding="utf-8")
     entry = {"primaryAccession": "REF", "entryType": REVIEWED, "sequence": {"value": "MADCGH"},
+             "uniProtKBCrossReferences": [{"database": "InterPro", "id": "IPR000001"}],
              "features": [feature(4, "Zn(2+)", 29105, "ECO:0000269")]}
     snapshot = ReferenceSnapshot(organism_for("UP000006548"), canonical, "fixture", "", "", [entry])
     monkeypatch.setattr("metalproteome.pipeline.fetch_snapshot", lambda organism, folder: snapshot)
+
+    def details(annotations):
+        assert [(item.protein_id, item.interpro_ids) for item in annotations] == [("LOCAL_ID", "IPR000001")]
+        return ([dict(database="InterPro", identifier="IPR000001", name="Example entry", kind="Domain",
+                      details="", url="https://www.ebi.ac.uk/interpro/entry/InterPro/IPR000001/")],
+                [dict(database="InterPro", status="complete", requested=1, retrieved=1)])
+
+    monkeypatch.setattr("metalproteome.pipeline.metadata_for_annotations", details)
     analysis, archive = run_reference(snapshot.organism.proteome_id, tmp_path / "run", fasta=uploaded, profile="plant")
     assert list(analysis.proteins) == ["LOCAL_ID"]
     assert [(site.ion, site.tier) for site in analysis.sites] == [("Zn2+", 2)]
-    assert archive.is_file()
+    with ZipFile(archive) as bundle:
+        assert b"IPR000001\tExample entry" in bundle.read("tables/database_details.tsv")
+        assert b"../tables/database_details.tsv" in bundle.read("report/index.html")
+        provenance = json.loads(bundle.read("provenance/run.json"))
+        assert provenance["reference"]["database_metadata"] == analysis.database_sources
 
 
 def test_functional_references_add_candidates_and_annotation_columns():

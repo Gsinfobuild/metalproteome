@@ -13,6 +13,7 @@ from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 
 from .core import Analysis, IONS, NO_ION_COVERAGE, PROFILES, has_ion_coverage
+from .database_details import DETAIL_FIELDS
 
 
 SITE_FIELDS = ("protein_id", "site_id", "ion", "possible_ions", "tier", "residues", "binding_mode", "source",
@@ -172,6 +173,9 @@ def write_report(path: Path, analysis: Analysis, sites: list[dict], assigned_cou
     coverage_summary = ("Reviewed UniProtKB binding-site and cofactor evidence can support assignments. "
                         "Automated, GO and domain annotations add exploratory candidates. "
                         "Protein-level evidence carries no residue positions.") if assessed else NO_ION_COVERAGE
+    database_link = ('<p><a href="../tables/database_details.tsv">Database details</a> include InterPro entries, '
+                     'QuickGO term definitions, and PDBe structure summaries when available.</p>'
+                     if analysis.database_details else "")
     path.write_text(f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MetalProteome results</title>
@@ -192,6 +196,7 @@ input {{ font: inherit; margin: .4rem; padding: .3rem; }}
 <h2>Figures</h2><div class="figures"><img src="../figures/ions.svg" alt="Proteins with assigned or candidate ions by ion"><img src="../figures/functions.svg" alt="Counts by functional annotation"></div>
 <h2>Binding evidence</h2><label for="query">Filter by protein, ion, or evidence</label><input id="query" type="search">
 <p>{len(sites):,} evidence records. See <a href="../tables/master_table.tsv">protein × ion assignments</a>, <a href="../tables/functional_annotation.tsv">functional annotation</a>, or the <a href="../tables/results.xlsx">workbook</a>.</p>
+{database_link}
 {html_table(SITE_FIELDS, sites, 'sites')}
 <script>
 const query = document.getElementById('query');
@@ -236,6 +241,9 @@ def write_results(directory: Path, analysis: Analysis):
         ("Sites", SITE_FIELDS, sites), ("Annotations", ANNOTATION_FIELDS, annotations),
         ("Protein QC", QC_FIELDS, qc), ("Function counts", ("function", "proteins"), functions),
     ]
+    if analysis.database_details:
+        write_tsv(tables / "database_details.tsv", DETAIL_FIELDS, analysis.database_details)
+        workbook_tables.append(("Database details", DETAIL_FIELDS, analysis.database_details))
     write_tsv(tables / "ion_coverage.tsv", COVERAGE_FIELDS, analysis.coverage)
     write_tsv(tables / "master_table.tsv", CALL_FIELDS, calls)
     write_tsv(tables / "sites.tsv", SITE_FIELDS, sites)
@@ -300,7 +308,9 @@ def write_results(directory: Path, analysis: Analysis):
         "\nThe plant profile screens for Cys2/His2, paired EF-hand, and 2Fe–2S ferredoxin motif candidates. "
         "A no-call FASTA covers that assessed scope. Microbial uploads and laboratory references report evidence coverage. "
         "No file in this run represents a confirmed negative or an independently validated all-ion scan.\n"
-        "\nFunctional annotations are imported or inferred from the motif. Function and residue counts "
+        "\nFunctional annotations come from imports, motifs, or matched reference entries. "
+        "When available, database_details.tsv describes public cross-references and provenance/run.json records lookup coverage. "
+        "Function and residue counts "
         "are descriptive. Enrichment requires a separately validated background.\n",
         encoding="utf-8",
     )

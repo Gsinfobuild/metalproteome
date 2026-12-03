@@ -123,6 +123,8 @@ if submit or demo:
                     "coverage": analysis.coverage,
                     "sites": site_rows(analysis),
                     "functions": [vars(item) for item in analysis.annotations],
+                    "database_details": analysis.database_details,
+                    "database_sources": analysis.database_sources,
                     "figure": (archive.parent / "figures" / "ions.png").read_bytes(),
                     "zip": archive.read_bytes(),
                 }
@@ -177,6 +179,16 @@ with annotations_tab:
         st.dataframe(result["functions"], hide_index=True)
     else:
         st.info("This run contains no functional annotations.")
+    sources = [source for source in result.get("database_sources", []) if source["requested"]]
+    if sources:
+        with st.expander("Database details"):
+            st.caption("Metadata for public cross-references on sequence-matched UniProtKB records.")
+            for source in sources:
+                st.write(f"{source['database']} returned {source['retrieved']:,} of {source['requested']:,} records "
+                         f"· {source['status']}")
+            if result["database_details"]:
+                st.dataframe(result["database_details"], hide_index=True,
+                             column_config={"url": st.column_config.LinkColumn("Database record", display_text="Open")})
 with export:
     st.write("The ZIP contains the offline report, per-ion FASTAs, tables and workbook, figures, statistics, and run provenance.")
     file_name = f"{Path(result['input']).stem}_metalbinding.zip"

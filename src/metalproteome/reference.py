@@ -6,15 +6,18 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from hashlib import sha256
 from importlib.resources import files
+from io import TextIOWrapper
 import json
 from pathlib import Path
 import re
 import shutil
+from time import perf_counter
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 from .core import IONS, Annotation, Protein, Site, read_fasta
 from .functional import ION_BINDING_GO, functional_annotation, functional_candidates
+from .public_data import cache_root, fetch_public, publish_cache
 
 
 API = "https://rest.uniprot.org/uniprotkb"
@@ -54,6 +57,8 @@ class ReferenceSnapshot:
     release_date: str
     evidence_sha256: str
     entries: list[dict]
+    cache_hit: bool = False
+    fetch_seconds: float = 0.0
 
 
 @lru_cache(maxsize=1)
@@ -75,24 +80,47 @@ def endpoint(path: str, **parameters) -> str:
     return f"{API}/{path}?{urlencode(parameters)}"
 
 
-def reference_request(url: str):
+def reference_request(url: str, *, destination: Path | None = None):
     parsed = urlsplit(url)
     if (parsed.scheme != "https" or parsed.netloc != "rest.uniprot.org"
             or parsed.path not in ("/uniprotkb/search", "/uniprotkb/stream")):
         raise ValueError("Unexpected URL in the UniProt reference response.")
-    return urlopen(Request(url, headers={"User-Agent": "MetalProteome/0.2"}), timeout=90)
+    return fetch_public(url, destination=destination, accept="text/plain" if destination else "application/json", timeout=90)
+
+
+def load_snapshot(cache: Path, organism: Organism, fasta: Path, release: str, started: float) -> ReferenceSnapshot:
+    with ZipFile(cache) as archive:
+        metadata = json.loads(archive.read("metadata.json"))
+        entries = json.loads(archive.read("evidence.json"))
+        if metadata["release"] != release or not isinstance(entries, list) or len(entries) != metadata["entry_count"]:
+            raise ValueError("Invalid public reference cache record.")
+        with archive.open("reference.fasta") as source, fasta.open("wb") as destination:
+            shutil.copyfileobj(source, destination)
+    return ReferenceSnapshot(organism, fasta, release, metadata["release_date"], metadata["evidence_sha256"],
+                             entries, cache_hit=True, fetch_seconds=perf_counter() - started)
+
+
+def store_snapshot(path: Path, snapshot: ReferenceSnapshot):
+    def write(temporary: Path):
+        with ZipFile(temporary, mode="w", compression=ZIP_DEFLATED) as archive:
+            archive.write(snapshot.fasta, "reference.fasta")
+            archive.writestr("metadata.json", json.dumps({"release": snapshot.release,
+                             "release_date": snapshot.release_date, "entry_count": len(snapshot.entries),
+                             "evidence_sha256": snapshot.evidence_sha256}))
+            with archive.open("evidence.json", mode="w") as raw:
+                with TextIOWrapper(raw, encoding="utf-8") as text:
+                    json.dump(snapshot.entries, text, ensure_ascii=False, separators=(",", ":"))
+    publish_cache(path, write)
 
 
 def fetch_snapshot(organism: Organism, folder: Path) -> ReferenceSnapshot:
+    started = perf_counter()
     if organism_for(organism.proteome_id) != organism:
         raise ValueError("The reference must match a cataloged organism and assembly.")
     query = f"proteome:{organism.proteome_id}"
     fasta = folder / f"{organism.proteome_id}.fasta"
-    with reference_request(endpoint("stream", query=query, format="fasta")) as source:
-        release = source.headers.get("X-UniProt-Release")
-        release_date = source.headers.get("X-UniProt-Release-Date", "")
-        with fasta.open("wb") as target:
-            shutil.copyfileobj(source, target)
+    _, probe = reference_request(endpoint("search", query=query, size=1, fields="accession", format="json"))
+    release = probe.get("X-UniProt-Release")
     if not release:
         raise ValueError("UniProt did not return a release identifier for the proteome.")
 
@@ -100,23 +128,47 @@ def fetch_snapshot(organism: Organism, folder: Path) -> ReferenceSnapshot:
     url = endpoint("search", query=f"({query}) AND (ft_binding:* OR cc_cofactor:* OR ft_zn_fing:* OR {go_terms})",
                    size=500, format="json", fields="accession,sequence,protein_name,ft_binding,cc_cofactor,"
                    "ft_zn_fing,go_id,ec,cc_subcellular_location,xref_interpro,xref_pfam,xref_pdb")
+    key = sha256(f"{release}\n{organism.assembly}\n{url}".encode()).hexdigest()[:24]
+    cache = cache_root() / "uniprot" / f"{organism.proteome_id}-{key}.zip"
+    if cache.is_file():
+        try:
+            return load_snapshot(cache, organism, fasta, release, started)
+        except (BadZipFile, OSError, ValueError, KeyError, TypeError):
+            pass
+
+    _, headers = reference_request(endpoint("stream", query=query, format="fasta"), destination=fasta)
+    if headers.get("X-UniProt-Release") != release:
+        raise ValueError("The UniProt release changed during download. Please retry the reference run.")
+    with fasta.open("rb") as source:
+        if source.read(1) != b">":
+            raise ValueError("UniProt returned an invalid or empty reference FASTA.")
+
     entries = []
     seen = set()
     digest = sha256()
+    expected_count = None
     while url:
         if url in seen:
             raise ValueError("Repeated UniProt evidence page. Please retry the reference run.")
         seen.add(url)
-        with reference_request(url) as source:
-            if source.headers.get("X-UniProt-Release") != release:
-                raise ValueError("The UniProt release changed during download. Please retry the reference run.")
-            raw = source.read()
-            digest.update(raw)
-            payload = json.loads(raw)
-            entries.extend(payload["results"])
-            next_link = re.search(r'<([^>]+)>;\s*rel="next"', source.headers.get("Link", ""))
-            url = next_link[1] if next_link else ""
-    return ReferenceSnapshot(organism, fasta, release, release_date, digest.hexdigest(), entries)
+        raw, headers = reference_request(url)
+        if headers.get("X-UniProt-Release") != release:
+            raise ValueError("The UniProt release changed during download. Please retry the reference run.")
+        if expected_count is None and headers.get("X-Total-Results", "").isdigit():
+            expected_count = int(headers["X-Total-Results"])
+        digest.update(raw)
+        entries.extend(json.loads(raw)["results"])
+        next_link = re.search(r'<([^>]+)>;\s*rel="next"', headers.get("Link", ""))
+        url = next_link[1] if next_link else ""
+    if expected_count is not None and len(entries) != expected_count:
+        raise ValueError("UniProt returned an incomplete evidence result. Please retry the reference run.")
+    snapshot = ReferenceSnapshot(organism, fasta, release, probe.get("X-UniProt-Release-Date", ""), digest.hexdigest(),
+                                 entries)
+    try:
+        store_snapshot(cache, snapshot)
+    except OSError:
+        pass
+    return replace(snapshot, fetch_seconds=perf_counter() - started)
 
 
 def classify_ligand(ligand: dict):

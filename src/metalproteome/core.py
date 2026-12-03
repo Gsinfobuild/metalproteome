@@ -3,7 +3,7 @@
 from bisect import bisect_left
 from collections import Counter
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 from typing import Iterable, TextIO
@@ -88,6 +88,8 @@ class Analysis:
     annotations: list[Annotation]
     coverage: list[dict]
     organism: str = ""
+    database_details: list[dict] = field(default_factory=list)
+    database_sources: list[dict] = field(default_factory=list)
 
 
 def read_fasta(lines: Iterable[str]) -> dict[str, Protein]:

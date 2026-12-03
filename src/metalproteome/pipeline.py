@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 from .bundle import export_bundle
 from .core import IONS, Analysis, analyze, summarize_coverage
+from .database_details import metadata_for_annotations
 from .reference import REVIEWED, ReferenceSnapshot, fetch_snapshot, organism_for, reference_evidence, validate_laboratory_upload
 from .report import write_results
 
@@ -40,6 +41,7 @@ def run(fasta: Path, output: Path, profile: str, evidence: Path | None = None,
         analysis.sites.extend(sites)
         analysis.annotations.extend(functions)
         analysis.coverage = summarize_coverage(profile, analysis.proteins, analysis.sites)
+        analysis.database_details, analysis.database_sources = metadata_for_annotations(functions)
         if not uploaded:
             analysis.organism = snapshot.organism.label
         reference = asdict(snapshot.organism) | {
@@ -47,10 +49,13 @@ def run(fasta: Path, output: Path, profile: str, evidence: Path | None = None,
             "uniprot_release": snapshot.release,
             "uniprot_release_date": snapshot.release_date,
             "uniprot_evidence_sha256": snapshot.evidence_sha256,
+            "uniprot_cache_hit": snapshot.cache_hit,
+            "uniprot_fetch_seconds": round(snapshot.fetch_seconds, 3),
             "entries_with_binding_cofactor_or_functional_annotations": len(snapshot.entries),
             "reviewed_entries": sum(entry.get("entryType") == REVIEWED for entry in snapshot.entries),
             "exact_sequence_matches": matched,
             "annotation_sources": ["UniProtKB", "Gene Ontology", "InterPro", "Pfam", "PDB"],
+            "database_metadata": analysis.database_sources,
             "source_url": f"https://www.uniprot.org/proteomes/{snapshot.organism.proteome_id}",
             "data_license": "https://creativecommons.org/licenses/by/4.0/",
         }
