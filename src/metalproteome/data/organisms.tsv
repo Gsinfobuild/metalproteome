@@ -1,0 +1,103 @@
+profile	species	scientific_name	common_name	strain	taxon_id	proteome_id	assembly	source	catalog_release
+plant	Aegilops tauschii	Aegilops tauschii subsp. strangulata	Goatgrass	cv. AL8/78	200361	UP000015105	GCA_002575655.1		2026_04
+plant	Amborella trichopoda	Amborella trichopoda			13333	UP000017836	GCA_000471905.1		2026_04
+plant	Apostasia shenzhenica	Apostasia shenzhenica		cv. Shenzhen	1088818	UP000236161	GCA_002786265.1		2026_04
+plant	Aquilegia coerulea	Aquilegia coerulea	Rocky mountain columbine	cv. Goldsmith	218851	UP000230069	GCA_002738505.1		2026_04
+plant	Arabidopsis lyrata	Arabidopsis lyrata subsp. lyrata	Lyre-leaved rock-cress	cv. MN47	81972	UP000008694	GCA_000004255.1		2026_04
+plant	Arabidopsis thaliana	Arabidopsis thaliana	Mouse-ear cress	cv. Columbia	3702	UP000006548	GCA_000001735.1		2026_04
+plant	Arabis alpina	Arabis alpina	Alpine rock-cress	cv. Pajares	50452	UP000029120	GCA_000733195.1		2026_04
+plant	Artemisia annua	Artemisia annua	Sweet wormwood	cv. Huhao1	35608	UP000245207	GCA_003112345.1		2026_04
+plant	Asparagus officinalis	Asparagus officinalis	Garden asparagus	cv. DH0086	4686	UP000243459	GCA_001876935.1		2026_04
+plant	Beta vulgaris	Beta vulgaris subsp. vulgaris	Beet		3555	UP000035740	GCA_000511025.2		2026_04
+plant	Brachypodium distachyon	Brachypodium distachyon	Purple false brome	cv. Bd21	15368	UP000008810	GCA_000005505.4		2026_04
+plant	Brassica campestris	Brassica campestris	Field mustard	cv. Chiifu-401-42	3711	UP000011750	GCA_000309985.1		2026_04
+plant	Brassica cretica	Brassica cretica	Mustard	cv. PFS-1207/04	69181	UP000266723	GCA_003260655.2		2026_04
+plant	Brassica napus	Brassica napus	Rape	cv. Darmor-bzh	3708	UP000028999	GCA_000751015.1		2026_04
+plant	Brassica oleracea	Brassica oleracea var. oleracea		cv. TO1000	109376	UP000032141	GCA_000695525.1		2026_04
+plant	Cajanus cajan	Cajanus cajan	Pigeon pea	cv. Asha	3821	UP000075243	GCA_000340665.3		2026_04
+plant	Camellia sinensis	Camellia sinensis var. sinensis	China tea	cv. Shuchazao	542762	UP000306102	GCA_004153795.2		2026_04
+plant	Capsella rubella	Capsella rubella		cv. Monte Gargano	81985	UP000029121	GCA_000375325.1		2026_04
+plant	Cephalotus follicularis	Cephalotus follicularis	Albany pitcher plant	cv. St1	3775	UP000187406	GCA_001972305.1		2026_04
+plant	Cicer arietinum	Cicer arietinum	Chickpea	cv. CDC Frontier	3827	UP000087171	GCF_000331145.2		2026_04
+plant	Cinnamomum micranthum	Cinnamomum micranthum f. kanehirae		cv. Chaw 1501	337451	UP000283530	GCA_003546025.1		2026_04
+plant	Citrus clementina	Citrus clementina	Clementine	cv. Clemenules	85681	UP000030687	GCA_000493195.1		2026_04
+plant	Citrus sinensis	Citrus sinensis	Sweet orange	cv. Ridge Pineapple sweet orange	2711	UP000027120	GCA_000695605.1		2026_04
+plant	Citrus unshiu	Citrus unshiu	Satsuma mandarin	cv. Miyagawa wase	55188	UP000236630	GCA_002897195.1		2026_04
+plant	Coffea canephora	Coffea canephora	Robusta coffee	cv. DH200-94	49390	UP000295252	GCA_900059795.1		2026_04
+plant	Corchorus capsularis	Corchorus capsularis	Jute	cv. CVL-1	210143	UP000188268	GCA_001974805.1		2026_04
+plant	Corchorus olitorius	Corchorus olitorius		cv. O-4	93759	UP000187203	GCA_001974825.2		2026_04
+plant	Cucumis sativus	Cucumis sativus	Cucumber	cv. 9930	3659	UP000029981	GCA_000004075.3		2026_04
+plant	Cuscuta australis	Cuscuta australis		cv. Yunnan	267555	UP000249390	GCA_003260385.1		2026_04
+plant	Cynara cardunculus	Cynara cardunculus var. scolymus	Globe artichoke		59895	UP000243975	GCA_001531365.2		2026_04
+plant	Daucus carota	Daucus carota subsp. sativus	Carrot	cv. DH1	79200	UP000077755	GCA_001625215.2		2026_04
+plant	Dendrobium catenatum	Dendrobium catenatum			906689	UP000233837	GCA_001605985.2		2026_04
+plant	Dichanthelium oligosanthes	Dichanthelium oligosanthes		cv. Kellogg 1175	888268	UP000095767	GCA_001633215.2		2026_04
+plant	Erythranthe guttata	Erythranthe guttata	Yellow monkey flower	cv. DUN x IM62	4155	UP000030748	GCA_000504015.1		2026_04
+plant	Eucalyptus grandis	Eucalyptus grandis	Flooded gum	cv. BRASUZ1	71139	UP000030711	GCA_000612305.2		2026_04
+plant	Eutrema salsugineum	Eutrema salsugineum	Saltwater cress		72664	UP000030689	GCA_000478725.1		2026_04
+plant	Genlisea aurea	Genlisea aurea			192259	UP000015453	GCA_000441915.1		2026_04
+plant	Glycine max	Glycine max	Soybean	cv. Williams 82	3847	UP000008827	GCA_000004515.4		2026_04
+plant	Gossypium darwinii	Gossypium darwinii	Darwin's cotton		34276	UP000323506	GCA_007990325.1		2026_04
+plant	Gossypium hirsutum	Gossypium hirsutum	Upland cotton	cv. TM-1	3635	UP000818029	GCF_007990345.1		2026_04
+plant	Gossypium mustelinum	Gossypium mustelinum	Cotton		34275	UP000323597	GCA_007990455.1		2026_04
+plant	Gossypium raimondii	Gossypium raimondii	Peruvian cotton		29730	UP000032304	GCA_000327365.2		2026_04
+plant	Gossypium tomentosum	Gossypium tomentosum	Hawaiian cotton		34277	UP000322667	GCA_007990485.1		2026_04
+plant	Handroanthus impetiginosus	Handroanthus impetiginosus		cv. UFG-1	429701	UP000231279	GCA_002762385.1		2026_04
+plant	Hordeum vulgare	Hordeum vulgare subsp. vulgare	Domesticated barley	cv. Morex	112509	UP000011116	GCA_904849725.1		2026_04
+plant	Ipomoea nil	Ipomoea nil	Japanese morning glory	cv. Tokyo-kokei	35883	UP000243839	GCA_001879475.1		2026_04
+plant	Jatropha curcas	Jatropha curcas	Barbados nut	cv. GZQX0401	180498	UP000027138	GCA_000696525.1		2026_04
+plant	Juglans regia	Juglans regia	English walnut	cv. Chandler	51240	UP000235220	GCF_001411555.2		2026_04
+plant	Leersia perrieri	Leersia perrieri			77586	UP000032180	GCA_000325765.3		2026_04
+plant	Lupinus angustifolius	Lupinus angustifolius	Narrow-leaved blue lupine	cv. Tanjil	3871	UP000188354	GCA_001865875.1		2026_04
+plant	Macleaya cordata	Macleaya cordata	Five-seeded plume-poppy	cv. BLH2017	56857	UP000195402	GCA_002174775.1		2026_04
+plant	Malus baccata	Malus baccata	Siberian crab apple	cv. Shandingzi	106549	UP000315295	GCA_006547085.1		2026_04
+plant	Manihot esculenta	Manihot esculenta	Cassava	cv. AM560-2	3983	UP000091857	GCA_001659605.2		2026_04
+plant	Marchantia polymorpha	Marchantia polymorpha subsp. ruderalis		cv. Tak-1 and cv. Tak-2	1480154	UP000077202	GCA_001641455.1		2026_04
+plant	Medicago truncatula	Medicago truncatula	Barrel medic	cv. Jemalong A17	3880	UP000002051	GCA_000219495.2		2026_04
+plant	Morus notabilis	Morus notabilis			981085	UP000030645	GCA_000414095.2		2026_04
+plant	Mucuna pruriens	Mucuna pruriens	Velvet bean	cv. Jos	157652	UP000257109	GCA_003370565.1		2026_04
+plant	Musa acuminata	Musa acuminata subsp. malaccensis	Wild banana	cv. Doubled-haploid Pahang [DH-Pahang]	214687	UP000012960	GCA_904845865.1		2026_04
+plant	Nelumbo nucifera	Nelumbo nucifera	Sacred lotus	cv. China Antique	4432	UP000189703	GCF_000365185.1		2026_04
+plant	Nicotiana sylvestris	Nicotiana sylvestris	Wood tobacco	cv. TW 136	4096	UP000189701	GCF_000393655.2		2026_04
+plant	Nicotiana tabacum	Nicotiana tabacum	Common tobacco	cv. K326	4097	UP000790787	GCF_000715075.1		2026_04
+plant	Oryza barthii	Oryza barthii		cv. IRGC 105608	65489	UP000026960	GCA_000182155.2		2026_04
+plant	Oryza brachyantha	Oryza brachyantha	Wild rice	cv. IRGC 101232	4533	UP000006038	GCA_000231095.2		2026_04
+plant	Oryza glaberrima	Oryza glaberrima	African rice	cv. IRGC 96717	4538	UP000007306	GCA_000147395.1		2026_04
+plant	Oryza glumipatula	Oryza glumipatula			40148	UP000026961	GCA_000576495.1		2026_04
+plant	Oryza meridionalis	Oryza meridionalis		cv. OR44	40149	UP000008021	GCA_000338895.2		2026_04
+plant	Oryza nivara	Oryza nivara	Indian wild rice		4536	UP000006591	GCA_000576065.1		2026_04
+plant	Oryza punctata	Oryza punctata	Red rice		4537	UP000026962	GCA_000573905.1		2026_04
+plant	Oryza rufipogon	Oryza rufipogon	Brownbeard rice	cv. W1943	4529	UP000008022	GCA_000817225.1		2026_04
+plant	Oryza sativa	Oryza sativa subsp. japonica	Rice	cv. Nipponbare	39947	UP000059680	GCA_001433935.1		2026_04
+plant	Panicum hallii	Panicum hallii var. hallii		cv. HAL2	1504633	UP000244336	GCA_003061485.1		2026_04
+plant	Papaver somniferum	Papaver somniferum	Opium poppy	cv. HN1	3469	UP000316621	GCA_003573695.1		2026_04
+plant	Parasponia andersonii	Parasponia andersonii		cv. WU1-14	3476	UP000237105	GCA_002914805.1		2026_04
+plant	Phaseolus vulgaris	Phaseolus vulgaris	Kidney bean	cv. G19833	3885	UP000000226	GCA_000499845.2		2026_04
+plant	Phoenix dactylifera	Phoenix dactylifera	Date palm	cv. Khalas	42345	UP000228380	GCF_009389715.1		2026_04
+plant	Physcomitrium patens	Physcomitrium patens	Spreading-leaved earth moss	cv. Gransden 2004	3218	UP000006727	GCA_000002425.2		2026_04
+plant	Populus alba	Populus alba	White poplar	cv. PAL-ZL1	43335	UP000309997	GCA_005239225.2		2026_04
+plant	Populus trichocarpa	Populus trichocarpa	Western balsam poplar	cv. Nisqually	3694	UP000006729	GCA_000002775.4		2026_04
+plant	Prunus persica	Prunus persica	Peach	cv. Nemared	3760	UP000006882	GCA_000346465.2		2026_04
+plant	Prunus yedoensis	Prunus yedoensis var. nudiflora		cv. Jeju island	2094558	UP000250321	GCA_002966975.2		2026_04
+plant	Punica granatum	Punica granatum	Pomegranate	cv. AG2017	22663	UP000233551	GCA_002837095.1		2026_04
+plant	Quercus suber	Quercus suber	Cork oak	cv. HL8	58331	UP000237347	GCA_002906115.5		2026_04
+plant	Salvia splendens	Salvia splendens	Scarlet sage		180675	UP000298416	GCA_004379255.2		2026_04
+plant	Selaginella moellendorffii	Selaginella moellendorffii	Gemmiferous spikemoss		88036	UP000001514	GCA_000143415.2		2026_04
+plant	Setaria italica	Setaria italica	Foxtail millet	cv. Yugu1	4555	UP000004995	GCA_000263155.2		2026_04
+plant	Setaria viridis	Setaria viridis	Green bristlegrass	cv. A10	4556	UP000298652	GCA_005286985.2		2026_04
+plant	Solanum lycopersicum	Solanum lycopersicum	Tomato	cv. Heinz 1706	4081	UP000004994	GCA_000188115.3		2026_04
+plant	Solanum tuberosum	Solanum tuberosum	Potato	cv. DM1-3 516 R44	4113	UP000011115	GCA_000226075.1		2026_04
+plant	Sorghum bicolor	Sorghum bicolor	Sorghum	cv. BTx623	4558	UP000000768	GCA_000003195.3		2026_04
+plant	Theobroma cacao	Theobroma cacao	Cacao	cv. Matina 1-6	3641	UP000026915	GCA_000403535.1		2026_04
+plant	Trema orientale	Trema orientale	Charcoal tree	cv. RG33-2	63057	UP000237000	GCA_002914845.1		2026_04
+plant	Trifolium subterraneum	Trifolium subterraneum	Subterranean clover	cv. Daliak	3900	UP000242715	GCA_001742945.1		2026_04
+plant	Triticum aestivum	Triticum aestivum	Wheat	cv. Chinese Spring	4565	UP000019116	GCA_900519105.1		2026_04
+plant	Triticum turgidum	Triticum turgidum subsp. durum	Durum wheat	cv. Svevo	4567	UP000324705	GCA_900231445.1		2026_04
+plant	Triticum urartu	Triticum urartu	Red wild einkorn	cv. G1812	4572	UP000015106	GCA_003073215.1		2026_04
+plant	Vigna angularis	Vigna angularis var. angularis		cv. Shumari	157739	UP000291084	GCA_004320505.1		2026_04
+plant	Vigna radiata	Vigna radiata var. radiata	Mung bean	cv. VC1973A	3916	UP000087766	GCF_000741045.1		2026_04
+plant	Vitis vinifera	Vitis vinifera	Grape	cv. Pinot noir / PN40024	29760	UP000009183	GCA_000003745.1		2026_04
+plant	Zea mays	Zea mays	Maize	cv. B73	4577	UP000007305	GCA_902167145.1		2026_04
+plant	Zostera marina	Zostera marina	Eelgrass	cv. Finnish	29655	UP000036987	GCA_001185155.1		2026_04
+mycobacterial_reference	Mycobacterium aurum	Mycolicibacterium aurum		NCTC10437	1791	UP000279306	GCA_900637195.1	https://www.atcc.org/products/23366	2026_04
+mycobacterial_reference	Mycobacterium smegmatis	Mycolicibacterium smegmatis (strain ATCC 700084 / mc(2)155)		ATCC 700084 / mc(2)155	246196	UP000000757	GCA_000015005.1	https://www.atcc.org/products/700084	2026_04

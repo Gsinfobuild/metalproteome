@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 import streamlit as st
 
 from metalproteome.core import IONS, PROFILES
-from metalproteome.pipeline import run
+from metalproteome.pipeline import run, run_reference
+from metalproteome.reference import organisms
 from metalproteome.report import site_rows
 
 
@@ -19,13 +20,26 @@ st.caption("Proteome-wide metal-binding evidence and functional annotation")
 
 with st.sidebar:
     st.header("New analysis")
-    profile = st.selectbox("Organism profile", list(PROFILES), format_func=PROFILES.__getitem__)
-    fasta = st.file_uploader("Protein FASTA", type=["fasta", "faa", "fa"])
+    use_reference = st.radio("Proteome source", ["Upload FASTA", "UniProt reference"], horizontal=True) == "UniProt reference"
+    reference = None
+    fasta = None
+    profile = "plant"
+    if use_reference:
+        group = st.selectbox("Organism group", ["Plant", "Mycobacterial laboratory reference"])
+        choices = [row for row in organisms() if (row.profile == "plant") == (group == "Plant")]
+        default = next((i for i, row in enumerate(choices) if row.species == "Arabidopsis thaliana"), 0)
+        reference = st.selectbox("Reference organism", choices, index=default, format_func=lambda row: row.label)
+        st.caption(f"UniProt {reference.proteome_id} · Assembly {reference.assembly}")
+        if reference.source:
+            st.markdown(f"[Laboratory strain record]({reference.source})")
+    else:
+        profile = st.selectbox("Organism profile", ["plant", "smegmatis"], format_func=PROFILES.__getitem__)
+        fasta = st.file_uploader("Protein FASTA", type=["fasta", "faa", "fa"])
     evidence = st.file_uploader("Site evidence TSV", type=["tsv"], help="Optional curated or precomputed evidence")
     annotations = st.file_uploader("Functional annotation TSV", type=["tsv"], help="Optional validated annotations")
-    submit = st.button("Run analysis", type="primary", disabled=fasta is None)
+    submit = st.button("Run analysis", type="primary", disabled=fasta is None and reference is None)
     demo = st.button("Open example run")
-    st.caption("The plant profile screens for exploratory zinc motifs. All 18 ions accept site evidence imports.")
+    st.caption("Plant motif screens flag zinc, calcium, and iron–sulfur candidates. Reference runs also read reviewed UniProtKB evidence.")
 
 if submit or demo:
     st.session_state.pop("results", None)
@@ -38,22 +52,27 @@ if submit or demo:
                     evidence_path = EXAMPLES / "site_evidence.tsv"
                     annotation_path = EXAMPLES / "functional_annotation.tsv"
                     run_profile = "plant"
+                    analysis, archive = run(fasta_path, work / "results", run_profile, evidence_path, annotation_path)
+                    input_name = fasta_path.name
                 else:
-                    fasta_path = work / "input.fasta"
-                    fasta_path.write_bytes(fasta.getvalue())
                     evidence_path = work / "evidence.tsv" if evidence else None
                     annotation_path = work / "annotation.tsv" if annotations else None
                     if evidence_path is not None:
                         evidence_path.write_bytes(evidence.getvalue())
                     if annotation_path is not None:
                         annotation_path.write_bytes(annotations.getvalue())
-                    run_profile = profile
-
-                analysis, archive = run(fasta_path, work / "results", run_profile, evidence_path, annotation_path)
+                    if reference is not None:
+                        analysis, archive = run_reference(reference.proteome_id, work / "results", evidence_path, annotation_path)
+                        input_name = f"{reference.proteome_id}.fasta"
+                    else:
+                        fasta_path = work / "input.fasta"
+                        fasta_path.write_bytes(fasta.getvalue())
+                        analysis, archive = run(fasta_path, work / "results", profile, evidence_path, annotation_path)
+                        input_name = fasta.name
                 st.session_state["results"] = {
                     "demo": demo,
-                    "input": fasta_path.name if demo else fasta.name,
-                    "profile": run_profile,
+                    "input": input_name,
+                    "organism": analysis.organism or PROFILES[analysis.profile],
                     "input_count": len(analysis.proteins),
                     "assigned_count": len({site.protein_id for site in analysis.sites if site.ion}),
                     "coverage": analysis.coverage,
@@ -68,19 +87,21 @@ if submit or demo:
 
 result = st.session_state.get("results")
 if result is None:
-    st.info("Upload a FASTA in the sidebar or open the synthetic example.")
+    st.info("Upload a FASTA, choose a UniProt reference, or open the synthetic example.")
     st.stop()
 
 st.header("Proteome results")
-st.caption(f"{result['input']} · {PROFILES[result['profile']]}")
+result_organism = result.get("organism") or PROFILES.get(result.get("profile"), "Proteome")
+st.caption(f"{result['input']} · {result_organism}")
 if result["demo"]:
     st.info("Synthetic example. The sequences and imported evidence are demonstration data.")
 
 metrics = st.columns(3)
 metrics[0].metric("Input proteins", result["input_count"])
 metrics[1].metric("Proteins with an assigned ion", result["assigned_count"])
-metrics[2].metric("Ions with screening or imported evidence", sum(
-    row["motif_screened"] > 0 or row["proteins_with_imported_evidence"] > 0 for row in result["coverage"]
+metrics[2].metric("Ions with screening or evidence", sum(
+    row["motif_screened"] > 0 or row["proteins_with_imported_evidence"] > 0 or row.get("reference_evidence_proteins", 0) > 0
+    for row in result["coverage"]
 ))
 
 overview, sites, annotations_tab, export = st.tabs(["Overview", "Binding sites", "Functional annotation", "Export"])

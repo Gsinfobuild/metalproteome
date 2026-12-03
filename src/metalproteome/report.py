@@ -15,9 +15,10 @@ from openpyxl.cell import WriteOnlyCell
 from .core import Analysis, IONS, PROFILES
 
 
-SITE_FIELDS = ("protein_id", "site_id", "ion", "possible_ions", "tier", "residues", "binding_mode", "source", "origin")
+SITE_FIELDS = ("protein_id", "site_id", "ion", "possible_ions", "tier", "residues", "binding_mode", "source", "origin", "ligand")
 ANNOTATION_FIELDS = ("protein_id", "function", "go_terms", "kegg_orthologs", "source")
-COVERAGE_FIELDS = ("ion", "motif_screened", "proteins_with_imported_evidence", "assigned_proteins", "candidate_proteins")
+COVERAGE_FIELDS = ("ion", "motif_screened", "proteins_with_imported_evidence", "reference_evidence_proteins",
+                   "assigned_proteins", "candidate_proteins")
 CALL_FIELDS = ("protein_id", "ion", "best_tier", "site_ids")
 QC_FIELDS = ("protein_id", "header", "length", "sequence_sha256", "qc_flags")
 EXCEL_ROW_LIMIT = 1_048_575
@@ -174,8 +175,8 @@ table {{ border-collapse: collapse; width: 100%; text-align: left; }}
 th, td {{ border-bottom: 1px solid #8886; padding: .4rem .6rem; overflow-wrap: anywhere; }}
 input {{ font: inherit; margin: .4rem; padding: .3rem; }}
 </style>
-<header><h1>MetalProteome results</h1><p>{escape(PROFILES[analysis.profile])} · {len(analysis.proteins):,} input proteins · {assigned_count:,} with an assigned ion</p></header>
-<h2>Ion coverage</h2><p>Imported evidence is recorded for the proteins it names. The motif screen produces exploratory candidates. Neither an empty row nor an unassessed ion establishes absence of binding.</p>
+<header><h1>MetalProteome results</h1><p>{escape(analysis.organism or PROFILES[analysis.profile])} · {len(analysis.proteins):,} input proteins · {assigned_count:,} with an assigned ion</p></header>
+<h2>Ion coverage</h2><p>Reviewed reference evidence and analyst-provided imports are shown separately. Plant motifs flag exploratory calcium, zinc and iron–sulfur sites. Iron–sulfur motifs carry unresolved oxidation states.</p>
 {html_table(COVERAGE_FIELDS, analysis.coverage, 'coverage')}
 <h2>Figures</h2><div class="figures"><img src="../figures/ions.svg" alt="Proteins with assigned or candidate ions by ion"><img src="../figures/functions.svg" alt="Counts by functional annotation"></div>
 <h2>Binding sites</h2><label for="query">Filter sites by protein, ion, or evidence</label><input id="query" type="search">
@@ -245,9 +246,11 @@ def write_results(directory: Path, analysis: Analysis):
             ("residues", "Semicolon-separated one-letter amino acids and one-based positions"),
             ("binding_mode", "Direct coordination or the specified cofactor association"),
             ("source", "Evidence citation or name of the exploratory screen"),
-            ("origin", "Evidence import or built-in motif screen"),
+            ("origin", "Analyst evidence import, built-in motif screen, or UniProtKB lookup"),
+            ("ligand", "Recorded chemical ligand or cofactor label when available"),
             ("motif_screened", "Input proteins screened by an available motif method for the ion"),
             ("proteins_with_imported_evidence", "Unique proteins named by imported records for the ion"),
+            ("reference_evidence_proteins", "Unique proteins with matching reviewed UniProtKB evidence for the ion"),
             ("assigned_proteins", "Unique proteins with a specific ion assignment"),
             ("candidate_proteins", "Unique proteins with the ion listed as a possibility at any unresolved site"),
             ("function", "Imported functional description or exploratory motif label"),
@@ -271,14 +274,14 @@ def write_results(directory: Path, analysis: Analysis):
     write_report(report / "index.html", analysis, sites, len(assigned))
     (directory / "README.txt").write_text(
         "MetalProteome results\n\nOpen report/index.html after extracting the ZIP.\n"
-        "\nTier 1 is an imported experimental assertion. Tier 2 is an imported supported inference. "
-        "Tier 3 is exploratory. Imported tier and citation are supplied by the analyst. "
-        "Sequence checks verify identity and residue numbering.\n"
+        "\nTier 1 is recorded experimental evidence. Tier 2 is supported inference. Tier 3 is exploratory. "
+        "Imported tiers are analyst-supplied. UniProtKB tiers use feature-level ECO evidence. "
+        "Sequence checks verify identity and residue numbering. Cofactor feature positions refer to ligand contacts.\n"
         "\nThe master table contains one row per assigned protein and ion. Its best_tier is the minimum "
         "tier across assigned sites. The sites table also records unresolved possible ions. Residues are "
         "one-based labels on the submitted protein after terminal stop removal, separated by semicolons.\n"
-        "\nThe plant profile screens for Cys2/His2 motif candidates. A no-call FASTA covers this screen's "
-        "assessed scope only. The laboratory-reference profile reports imported evidence coverage. "
+        "\nThe plant profile screens for Cys2/His2, paired EF-hand, and 2Fe–2S ferredoxin motif candidates. "
+        "A no-call FASTA covers that assessed scope. The laboratory-reference profile reports evidence coverage. "
         "No file in this run represents a confirmed negative or an independently validated all-ion scan.\n"
         "\nFunctional annotations are imported or inferred from the motif. Function and residue counts "
         "are descriptive. Enrichment requires a separately validated background.\n",

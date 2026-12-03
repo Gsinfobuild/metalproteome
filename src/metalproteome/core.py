@@ -1,5 +1,6 @@
 """Parse proteomes and normalize evidence against the submitted sequences."""
 
+from bisect import bisect_left
 from collections import Counter
 import csv
 from dataclasses import dataclass
@@ -12,7 +13,8 @@ IONS = (
     "Ca2+", "Cu2+", "Fe3+", "Mg2+", "Mn2+", "Zn2+", "Cd2+", "Fe2+", "Ni2+",
     "Hg2+", "Co2+", "Cu+", "Au+", "Ba2+", "Pb2+", "Pt2+", "Sm3+", "Sr2+",
 )
-PROFILES = {"plant": "Plant", "smegmatis": "M. smegmatis mc²155 laboratory reference"}
+PROFILES = {"plant": "Plant", "smegmatis": "M. smegmatis mc²155 laboratory reference",
+            "mycobacterial_reference": "Mycobacterial laboratory reference"}
 BINDING_MODES = {
     "direct", "heme", "iron_sulfur", "chlorophyll", "nucleotide_associated",
     "other_cofactor", "unspecified",
@@ -28,6 +30,15 @@ ANNOTATION_COLUMNS = ("protein_id", "sequence_sha256", "function", "go_terms", "
 # A permissive Cys2/His2 spacing heuristic, used for candidate generation only.
 # Coordination chemistry: https://pubmed.ncbi.nlm.nih.gov/9602113/
 ZINC_FINGER = re.compile(r"(?=(C)[A-Z]{2,4}(C)[A-Z]{11,13}(H)[A-Z]{3,5}(H))")
+# Paired canonical EF loops and the small plant-type 2Fe-2S ferredoxin pattern.
+EF_HAND = re.compile(r"(?=(D).[DN].[DNS]..[ILVM][DNS]..(E))")
+FERREDOXIN = re.compile(r"(?=(C)[A-Z]{4}(C)[A-Z]{2}(C)[A-Z]{27,29}(C))")
+PLANT_MOTIF_IONS = frozenset({"Zn2+", "Ca2+", "Fe2+", "Fe3+"})
+MOTIF_TERMS = {
+    "c2h2": ("Cys2/His2 motif candidate", "https://pubmed.ncbi.nlm.nih.gov/9602113/"),
+    "ef_hand": ("Paired EF-hand calcium-binding candidate", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4780646/"),
+    "ferredoxin": ("Plant-type 2Fe–2S ferredoxin candidate", "https://pmc.ncbi.nlm.nih.gov/articles/PMC4002152/"),
+}
 
 
 @dataclass(frozen=True)
@@ -50,6 +61,7 @@ class Site:
     binding_mode: str
     source: str
     origin: str
+    ligand: str = ""
 
 
 @dataclass(frozen=True)
@@ -68,6 +80,7 @@ class Analysis:
     sites: list[Site]
     annotations: list[Annotation]
     coverage: list[dict]
+    organism: str = ""
 
 
 def read_fasta(lines: Iterable[str]) -> dict[str, Protein]:
@@ -171,8 +184,8 @@ def read_sites(handle: TextIO, proteins: dict[str, Protein]) -> list[Site]:
             if row["binding_mode"] not in BINDING_MODES:
                 raise ValueError(f"Unknown binding mode {row['binding_mode']!r}.")
             key = (protein.protein_id, row["site_id"])
-            if not key[1] or key[1].startswith("motif:") or key in keys:
-                raise ValueError("Provide a unique site ID per protein without the reserved 'motif:' prefix.")
+            if not key[1] or key[1].startswith(("motif:", "uniprot:")) or key in keys or ";" in key[1]:
+                raise ValueError("Provide a unique site ID without semicolons or a reserved motif: or uniprot: prefix.")
             residues = matching_residues(row["residues"], protein)
             sites.append(Site(*key, ion, tuple(item for item in IONS if item in possible), tier,
                               residues, row["binding_mode"], row["source"], "imported"))
@@ -194,22 +207,59 @@ def read_annotations(handle: TextIO, proteins: dict[str, Protein]) -> list[Annot
     return annotations
 
 
+def canonical_matches(pattern: re.Pattern, sequence: str):
+    return [match for match in pattern.finditer(sequence)
+            if set(sequence[match.start():match.end(pattern.groups)]) <= CANONICAL]
+
+
+def motif_records(sequence: str):
+    for match in canonical_matches(ZINC_FINGER, sequence):
+        yield "c2h2", match.start(), match.end(4), tuple(match.start(group) for group in range(1, 5)), ("Zn2+",), "direct", ""
+
+    loops = [match.start() for match in canonical_matches(EF_HAND, sequence)]
+    for start in loops:
+        before = bisect_left(loops, start - 52)
+        after = bisect_left(loops, start + 24)
+        left_pair = before < len(loops) and loops[before] <= start - 24
+        right_pair = after < len(loops) and loops[after] <= start + 52
+        if left_pair or right_pair:
+            yield "ef_hand", start, start + 12, tuple(start + i for i in (0, 2, 4, 11)), ("Ca2+",), "direct", ""
+
+    if len(sequence) <= 240:
+        for match in canonical_matches(FERREDOXIN, sequence):
+            yield "ferredoxin", match.start(), match.end(4), tuple(match.start(group) for group in range(1, 5)), ("Fe3+", "Fe2+"), "iron_sulfur", "2Fe–2S candidate"
+
+
 def motif_sites(proteins: dict[str, Protein]) -> list[Site]:
     found = []
     cache = {}
     for protein in proteins.values():
         if protein.digest not in cache:
-            matches = []
-            for match in ZINC_FINGER.finditer(protein.sequence):
-                end = match.end(4)
-                if set(protein.sequence[match.start():end]) <= CANONICAL:
-                    residues = tuple(f"{match[group]}{match.start(group) + 1}" for group in range(1, 5))
-                    matches.append((match.start() + 1, end, residues))
-            cache[protein.digest] = matches
-        for start, end, residues in cache[protein.digest]:
-            found.append(Site(protein.protein_id, f"motif:c2h2:{start}-{end}", "", ("Zn2+",), 3,
-                              residues, "direct", "Plant Cys2/His2 spacing heuristic", "motif_screen"))
+            cache[protein.digest] = list(motif_records(protein.sequence))
+        for kind, start, end, positions, possible, mode, ligand in cache[protein.digest]:
+            residues = tuple(f"{protein.sequence[pos]}{pos + 1}" for pos in positions)
+            label, citation = MOTIF_TERMS[kind]
+            found.append(Site(protein.protein_id, f"motif:{kind}:{start + 1}-{end}", "", possible, 3,
+                              residues, mode, f"{label}; {citation}", "motif_screen", ligand))
     return found
+
+
+def summarize_coverage(profile: str, proteins: dict[str, Protein], sites: list[Site]) -> list[dict]:
+    assigned = {(site.ion, site.protein_id) for site in sites if site.ion}
+    candidates = {(ion, site.protein_id) for site in sites for ion in site.possible_ions}
+
+    def counts_from(origin: str) -> Counter:
+        records = {(ion, site.protein_id) for site in sites if site.origin == origin
+                   for ion in ((site.ion,) if site.ion else site.possible_ions)}
+        return Counter(ion for ion, _ in records)
+
+    assigned_counts = Counter(ion for ion, _ in assigned)
+    candidate_counts = Counter(ion for ion, _ in candidates)
+    imported_counts = counts_from("imported")
+    reference_counts = counts_from("uniprot")
+    return [dict(ion=ion, motif_screened=len(proteins) if profile == "plant" and ion in PLANT_MOTIF_IONS else 0,
+                 proteins_with_imported_evidence=imported_counts[ion], reference_evidence_proteins=reference_counts[ion],
+                 assigned_proteins=assigned_counts[ion], candidate_proteins=candidate_counts[ion]) for ion in IONS]
 
 
 def analyze(fasta: TextIO, profile: str, evidence: TextIO | None = None,
@@ -222,17 +272,9 @@ def analyze(fasta: TextIO, profile: str, evidence: TextIO | None = None,
     if profile == "plant":
         motif_results = motif_sites(proteins)
         sites.extend(motif_results)
-        for protein_id in dict.fromkeys(site.protein_id for site in motif_results):
-            functions.append(Annotation(protein_id, "Cys2/His2 motif candidate", "", "", "Plant motif screen"))
+        motif_annotations = dict.fromkeys((site.protein_id, site.site_id.split(":")[1]) for site in motif_results)
+        for protein_id, kind in motif_annotations:
+            label, citation = MOTIF_TERMS[kind]
+            functions.append(Annotation(protein_id, label, "", "", citation))
 
-    assigned = Counter((site.ion, site.protein_id) for site in sites if site.ion)
-    candidates = {(ion, site.protein_id) for site in sites for ion in site.possible_ions}
-    imported = {(ion, site.protein_id) for site in sites if site.origin == "imported"
-                for ion in (site.possible_ions if not site.ion else (site.ion,))}
-    assigned_counts = Counter(ion for ion, _ in assigned)
-    candidate_counts = Counter(ion for ion, _ in candidates)
-    imported_counts = Counter(ion for ion, _ in imported)
-    coverage = [dict(ion=ion, motif_screened=len(proteins) if profile == "plant" and ion == "Zn2+" else 0,
-                     proteins_with_imported_evidence=imported_counts[ion], assigned_proteins=assigned_counts[ion],
-                     candidate_proteins=candidate_counts[ion]) for ion in IONS]
-    return Analysis(profile, proteins, sites, functions, coverage)
+    return Analysis(profile, proteins, sites, functions, summarize_coverage(profile, proteins, sites))

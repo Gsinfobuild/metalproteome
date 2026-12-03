@@ -1,8 +1,8 @@
 # MetalProteome
 
-MetalProteome turns a protein FASTA and optional site evidence into an offline report and a verified results ZIP. The first release supports plant FASTAs and reporting on the BSL-1 *M. smegmatis* mc²155 laboratory reference.
+MetalProteome turns a protein FASTA or a cataloged reference proteome into an offline report and a verified results ZIP. Choose from 100 land-plant species and two mycobacterial laboratory strains, *M. smegmatis* mc²155 and *M. aurum* NCTC 10437.
 
-The built-in plant screen finds exploratory Cys₂/His₂ zinc-motif candidates. Specific ion assignments come from imported, sequence-checked evidence. The report tracks all 18 ions and shows screening and imported evidence coverage for each. The laboratory-reference profile uses evidence imports. See the [coordination study](https://pubmed.ncbi.nlm.nih.gov/9602113/) and [laboratory reference](https://genomes.atcc.org/genomes/3d9241ec40a3434b).
+The plant screen flags exploratory Cys₂/His₂ zinc, paired EF-hand calcium, and plant-type iron–sulfur candidates. Reference runs also look up reviewed UniProtKB binding features and exact-match the accession and sequence before transferring positions. Specific assignments across the 18 configured ions depend on available experimental, curated, or imported evidence. Coverage varies by proteome and ion. [Zinc coordination](https://pubmed.ncbi.nlm.nih.gov/9602113/) · [EF-hand calcium sites](https://pmc.ncbi.nlm.nih.gov/articles/PMC4780646/) · [Plant-type ferredoxins](https://pmc.ncbi.nlm.nih.gov/articles/PMC4002152/)
 
 ## Install and run on Windows
 
@@ -15,7 +15,7 @@ python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m streamlit run app/Home.py --server.address 127.0.0.1
 ```
 
-Open **Open example run** in the app to explore synthetic sequences and evidence. For your own proteome, select a profile and upload a FASTA. You can add evidence and functional annotations from local TSV files. The app keeps uploads and results on the local machine.
+Open **Open example run** in the app to explore synthetic sequences and evidence. Choose **UniProt reference** and a species to retrieve the public FASTA and reviewed binding features. To analyze your own proteome, choose **Upload FASTA** and a profile. Both routes accept local evidence and annotation TSVs. The app keeps uploads and results on the local machine.
 
 ## CLI example
 
@@ -23,9 +23,17 @@ Open **Open example run** in the app to explore synthetic sequences and evidence
 & '.\.venv\Scripts\metalproteome.exe' run --profile plant --input examples/plant_demo.fasta --evidence examples/site_evidence.tsv --annotations examples/functional_annotation.tsv --out results/plant-demo
 & '.\.venv\Scripts\metalproteome.exe' verify results/plant-demo/results_bundle.zip
 & '.\.venv\Scripts\metalproteome.exe' export --run-dir results/plant-demo --out results/plant-demo-repacked.zip
+& '.\.venv\Scripts\metalproteome.exe' organisms --group plant
+& '.\.venv\Scripts\metalproteome.exe' run --reference UP000006548 --out results/arabidopsis-reference
 ```
 
 `run` requires a new output directory. `export` repackages a completed run and can replace its previous ZIP. Unzip the archive and open `report/index.html`. The archive contains the XLSX and TSV tables, per-ion FASTAs, unresolved and multi-metal lists, descriptive statistics, plot source tables, SVG/PDF/PNG figures, and provenance. Results from actual proteomes should be kept outside the tracked examples.
+
+## Reference catalog and evidence
+
+The [catalog](src/metalproteome/data/organisms.tsv) uses one reference proteome per land-plant species selected from UniProt release 2026_04, including model species and major crops. The two laboratory references match the strains listed by ATCC. Each run downloads the selected proteome only and records its assembly, identifiers, data release, and checksums. The catalog adapts UniProt data under CC BY 4.0. [UniProt reference proteomes](https://www.uniprot.org/help/proteome) · [UniProt license](https://www.uniprot.org/help/license) · [ATCC mc²155](https://www.atcc.org/products/700084) · [ATCC NCTC 10437](https://www.atcc.org/products/23366)
+
+Reviewed annotations retain their original ligand and ECO code. Explicit charged-ion annotations can yield a specific ion assignment. Heme and iron–sulfur annotations retain the cofactor label and unresolved iron oxidation state. Chlorophyll annotations record Mg as cofactor-associated. Annotations may have missing, inferred, or unlocalized evidence. Coverage tables count reference, imported, and motif evidence independently. [UniProtKB ligand annotation model](https://academic.oup.com/bioinformatics/article/39/1/btac793/6885442)
 
 ## Input formats
 
@@ -33,4 +41,4 @@ Open **Open example run** in the app to explore synthetic sequences and evidence
 - **Site evidence TSV** uses the headers in [`examples/site_evidence.tsv`](examples/site_evidence.tsv). Match `protein_id` and `sequence_sha256` to the exact submitted sequence and give each site a stable ID. Use one assigned `ion` for tier 1 or 2, or leave `ion` blank and list semicolon-separated `possible_ions`. Write one-letter residues and one-based positions such as `C42;H57`. `source` should identify the evidence release or citation. Supported `binding_mode` values are `direct`, `heme`, `iron_sulfur`, `chlorophyll`, `nucleotide_associated`, `other_cofactor`, and `unspecified`.
 - **Functional annotation TSV** uses the headers in [`examples/functional_annotation.tsv`](examples/functional_annotation.tsv). Include the same sequence keys plus a functional description, optional semicolon-separated GO terms or KEGG orthologs, and a source.
 
-Imported tiers retain the analyst's classification. The program validates the sequence hash and residue mapping. Tier 3 is exploratory. A single possible ion at an unresolved site remains a candidate. A no-call FASTA describes the motif screen's scope. Enrichment and de novo prediction for all 18 ions are future phases in [PROMPT.md](PROMPT.md).
+Imported tiers retain the analyst's classification. The program validates the sequence hash and residue mapping. Tier 3 is exploratory. A single possible ion at an unresolved site remains a candidate. A no-call FASTA describes the motif screen's scope. Enrichment and additional de novo predictors are future phases in [PROMPT.md](PROMPT.md).

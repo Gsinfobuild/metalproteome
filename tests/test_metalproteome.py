@@ -37,10 +37,17 @@ def test_scope_and_positional_motif_detection():
     source = (EXAMPLES / "plant_demo.fasta").read_text(encoding="utf-8")
     plants = analyze(StringIO(source), "plant")
     laboratory_reference = analyze(StringIO(source), "smegmatis")
-    assert len(plants.sites) == 1
-    assert plants.sites[0].ion == ""
-    assert plants.sites[0].possible_ions == ("Zn2+",)
-    assert plants.sites[0].residues == ("C4", "C7", "H20", "H25")
+    zinc = [site for site in plants.sites if site.protein_id == "DEMO-ZF"]
+    assert len(zinc) == 1
+    assert zinc[0].ion == ""
+    assert zinc[0].possible_ions == ("Zn2+",)
+    assert zinc[0].residues == ("C4", "C7", "H20", "H25")
+    calcium = [site for site in plants.sites if site.protein_id == "DEMO-CA"]
+    assert len(calcium) == 2
+    assert all(site.ion == "" and site.possible_ions == ("Ca2+",) for site in calcium)
+    iron = next(site for site in plants.sites if site.protein_id == "DEMO-FES")
+    assert iron.ion == "" and iron.possible_ions == ("Fe3+", "Fe2+")
+    assert iron.binding_mode == "iron_sulfur"
     assert not laboratory_reference.sites
     assert all(row["motif_screened"] == 0 for row in laboratory_reference.coverage)
 
@@ -101,5 +108,18 @@ def test_streamlit_example_run():
     next(button for button in app.button if button.label == "Open example run").click().run()
     assert not app.exception
     assert not app.error
-    assert [item.value for item in app.metric] == ["3", "1", "4"]
+    assert [item.value for item in app.metric] == ["5", "1", "6"]
     assert app.get("download_button")
+    app.radio[0].set_value("UniProt reference").run()
+    assert not app.exception
+    selector = next(item for item in app.selectbox if item.label == "Reference organism")
+    assert len(selector.options) == 100
+    assert "Arabidopsis thaliana" in selector.options[selector.index]
+    saved = dict(app.session_state["results"])
+    saved.pop("organism")
+    saved["profile"] = "plant"
+    saved["coverage"] = [{key: value for key, value in row.items() if key != "reference_evidence_proteins"}
+                         for row in saved["coverage"]]
+    app.session_state["results"] = saved
+    app.run()
+    assert not app.exception
