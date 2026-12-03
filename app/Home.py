@@ -2,6 +2,7 @@
 
 import csv
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 
 import streamlit as st
@@ -58,10 +59,19 @@ with st.sidebar:
                                         placeholder="Select a UniProt reference to match your FASTA",
                                         format_func=lambda row: f"{row.label} · {row.proteome_id}")
         if profile == "microbe":
+            taxon = re.match(r"uniprotkb_taxonomy_id_([0-9]+)(?:_|\.|$)", fasta.name, re.IGNORECASE) if fasta else None
+            if taxon:
+                labeled_plant = next((row for row in organisms() if row.profile == "plant"
+                                      and str(row.taxon_id) == taxon[1]), None)
+                if labeled_plant:
+                    st.warning(f"The filename is labeled {labeled_plant.scientific_name} (taxon ID {taxon[1]}). "
+                               "Check that this is the intended file and choose Plants for a plant proteome.")
             st.caption("For nonpathogenic microbial proteomes. Supply a site-evidence TSV or match the FASTA to a laboratory reference.")
     evidence = st.file_uploader("Site evidence TSV", type=["tsv"], help="Optional curated or precomputed evidence")
     annotations = st.file_uploader("Functional annotation TSV", type=["tsv"], help="Optional validated annotations")
-    submit = st.button("Run analysis", type="primary", disabled=fasta is None and reference is None)
+    qc_only = profile == "microbe" and upload_reference is None and evidence is None
+    run_label = "Run FASTA quality checks" if qc_only else "Run analysis"
+    submit = st.button(run_label, type="primary", disabled=fasta is None and reference is None)
     demo = st.button("Open example run")
     st.caption("Reference lookup can add reviewed evidence and automated candidates for matching sequences.")
     with st.expander("Mycobacterial taxonomy"):
@@ -74,7 +84,8 @@ with st.sidebar:
 if submit or demo:
     st.session_state.pop("results", None)
     try:
-        with st.status("Running analysis and verifying ZIP…", expanded=False) as status:
+        progress = "Checking FASTA and verifying ZIP…" if qc_only and not demo else "Running analysis and verifying ZIP…"
+        with st.status(progress, expanded=False) as status:
             with TemporaryDirectory(prefix="metalproteome-") as directory:
                 work = Path(directory)
                 if demo:
@@ -115,7 +126,8 @@ if submit or demo:
                     "figure": (archive.parent / "figures" / "ions.png").read_bytes(),
                     "zip": archive.read_bytes(),
                 }
-            status.update(label="Analysis complete. ZIP verified.", state="complete")
+            completed = "Analysis complete" if any(map(has_ion_coverage, analysis.coverage)) else "FASTA quality checks complete"
+            status.update(label=f"{completed}. ZIP verified.", state="complete")
     except (OSError, ValueError, csv.Error) as error:
         st.error(str(error))
 

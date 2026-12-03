@@ -158,23 +158,28 @@ def test_streamlit_upload_uses_provided_fasta(profile, label, expected_origin, a
     selector.set_value(profile).run()
     assert all(item.label != "Reference organism" for item in app.selectbox)
 
+    filename = "uniprotkb_taxonomy_id_3702_example.fasta" if expected_origin is None else "my-proteome.faa"
     fasta = next(item for item in app.file_uploader if item.label == "Protein FASTA")
-    fasta.set_value(("my-proteome.faa", (EXAMPLES / "plant_demo.fasta").read_bytes(), "text/plain"))
+    fasta.set_value((filename, (EXAMPLES / "plant_demo.fasta").read_bytes(), "text/plain"))
     if expected_origin == "imported":
         evidence = next(item for item in app.file_uploader if item.label == "Site evidence TSV")
         evidence.set_value(("evidence.tsv", (EXAMPLES / "site_evidence.tsv").read_bytes(), "text/tab-separated-values"))
     app.run()
-    next(button for button in app.button if button.label == "Run analysis").click().run()
+    action = "Run FASTA quality checks" if expected_origin is None else "Run analysis"
+    if expected_origin is None:
+        assert any("filename is labeled Arabidopsis thaliana" in item.value for item in app.warning)
+    next(button for button in app.button if button.label == action).click().run()
     assert not app.exception
     assert not app.error
     result = app.session_state["results"]
-    assert result["input"] == "my-proteome.faa"
+    assert result["input"] == filename
     assert result["organism"] == label
     assert result["input_count"] == 5
     assert result["assigned_count"] == assigned
     if expected_origin is None:
         assert not result["sites"]
         assert app.metric[1].value == "Unassessed"
+        assert app.status[0].label == "FASTA quality checks complete. ZIP verified."
         assert any("No ion evidence available" in item.value for item in app.info)
         with ZipFile(BytesIO(result["zip"])) as bundle:
             assert b"Ion binding unassessed" in bundle.read("report/index.html")
