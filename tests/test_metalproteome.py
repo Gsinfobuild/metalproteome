@@ -120,8 +120,16 @@ def test_streamlit_example_run():
     app.radio[0].set_value("UniProt reference").run()
     assert not app.exception
     selector = next(item for item in app.selectbox if item.label == "Reference organism")
-    assert len(selector.options) == 100
+    assert len(selector.options) == 102
     assert "Arabidopsis thaliana" in selector.options[selector.index]
+    smegmatis = next(i for i, option in enumerate(selector.options) if "UP000000757" in option)
+    assert "Mycobacterium smegmatis" in selector.options[smegmatis]
+    selector.select_index(smegmatis).run()
+    assert any("UniProt UP000000757" in item.value for item in app.caption)
+    assert not next(button for button in app.button if button.label == "Run analysis").disabled
+    next(item for item in app.selectbox if item.label == "Organism group").set_value("Plant").run()
+    selector = next(item for item in app.selectbox if item.label == "Reference organism")
+    assert len(selector.options) == 100
     saved = dict(app.session_state["results"])
     saved.pop("organism")
     saved["profile"] = "plant"

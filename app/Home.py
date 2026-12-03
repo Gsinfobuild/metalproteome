@@ -38,10 +38,14 @@ with st.sidebar:
     fasta = None
     profile = "plant"
     if use_reference:
-        group = st.selectbox("Organism group", ["Plant", "Mycobacterial laboratory reference"])
-        choices = [row for row in organisms() if (row.profile == "plant") == (group == "Plant")]
+        groups = {"All reference organisms": None, "Plant": "plant",
+                  "Mycobacterial laboratory reference": "mycobacterial_reference"}
+        group = st.selectbox("Organism group", list(groups))
+        selected_profile = groups[group]
+        choices = [row for row in organisms() if selected_profile is None or row.profile == selected_profile]
         default = next((i for i, row in enumerate(choices) if row.species == "Arabidopsis thaliana"), 0)
-        reference = st.selectbox("Reference organism", choices, index=default, format_func=lambda row: row.label)
+        reference = st.selectbox("Reference organism", choices, index=default,
+                                 format_func=lambda row: f"{row.label} · {row.proteome_id}")
         st.caption(f"UniProt {reference.proteome_id} · Assembly {reference.assembly}")
         if reference.source:
             st.markdown(f"[Laboratory strain record]({reference.source})")
